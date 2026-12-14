@@ -13,8 +13,7 @@ Stage numbers restart at 1 in every phase. To refer to a stage from elsewhere, t
 
 Some questions are still open, so the plan assumes the following:
 
-- **Access:** local network to start. Login and an internet deployment wait for phase 5.
-- **Margin:** one global margin to start (5% by default). A per-stock margin waits for phase 5.
+- **Margin:** one global margin to start (5% by default).
 - **Quantities:** decimals allowed.
 - **Language:** English UI. Numbers use US formatting (`$2,235.00`) and are formatted per currency: CLP and COP with no decimals, the rest with 2.
 - **Sales:** the "Sales" page stays in the menu.
