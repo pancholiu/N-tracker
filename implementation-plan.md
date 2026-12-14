@@ -1,6 +1,6 @@
 # Implementation plan
 
-The plan has **12 stages in 5 phases**, plus a phase for later work. Each stage becomes one PR: it does one thing, ships its own tests, and leaves something you can try or see working.
+The plan has **stages in phases**. Each stage becomes one PR: it does one thing, ships its own tests, and leaves something you can try or see working.
 
 Stage numbers restart at 1 in every phase. To refer to a stage from elsewhere, this document uses `phase.stage`: **2.3** means phase 2, stage 3.
 
