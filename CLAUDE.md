@@ -16,4 +16,9 @@ App that tracks stock purchases lot by lot and shows which lots are worth sellin
 
 ## Commands
 
-_Not set up yet. Stage 0.1 adds them here (`make dev`, `make test`, `make lint`)._
+- `make setup`: install backend (uv) and frontend (npm) deps and the pre-commit hooks.
+- `make dev`: start PostgreSQL in Docker (`make down` stops it).
+- `make test`: pytest + vitest. `make test-backend` / `make test-frontend` run one side.
+- `make lint`: ruff, ruff format check, mypy (strict), eslint, prettier check, tsc. Also has `-backend` / `-frontend` variants.
+- `make format`: auto-fix formatting and lint issues.
+- No `make` on Windows: run the Makefile's recipes directly, e.g. `uv run --directory backend pytest`, `npm --prefix frontend run lint`.

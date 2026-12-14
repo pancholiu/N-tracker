@@ -1,0 +1,32 @@
+[project]
+name = "n-tracker-backend"
+version = "0.1.0"
+description = "N-tracker API: tracks stock purchases lot by lot."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4",
+    "pre-commit>=4",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# TODO(human): choose which rule families ruff enforces.
+select = ["E", "F"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["app", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
