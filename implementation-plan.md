@@ -57,6 +57,7 @@ Some rules are only visible in the mockup's numbers. They are written down in th
 - Pre-commit checks: ruff and mypy for Python, eslint and prettier for the frontend.
 - GitHub Actions CI that runs lint and tests.
 - README explaining how to start it.
+- Fill in the "Commands" section of `CLAUDE.md` with the real commands.
 - *How to review:* `docker compose up` starts Postgres, and CI is green.
 
 ### Stage 2: Backend skeleton
