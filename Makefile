@@ -1,4 +1,4 @@
-.PHONY: help setup dev db migrate down test test-backend test-frontend lint lint-backend lint-frontend format
+.PHONY: help setup dev dev-api dev-web api-types db migrate down test test-backend test-frontend lint lint-backend lint-frontend format
 
 UV_BACKEND := uv run --directory backend
 NPM_FRONTEND := npm --prefix frontend
@@ -11,8 +11,18 @@ setup: ## Install dependencies and the git pre-commit hooks
 	$(NPM_FRONTEND) ci
 	$(UV_BACKEND) pre-commit install
 
-dev: db migrate ## Start PostgreSQL, apply migrations and run the API on :8000 (web app joins in 0.3)
+dev: db migrate ## Start PostgreSQL, migrate, run the API on :8000 and the web app on :5173
+	$(MAKE) -j2 dev-api dev-web
+
+dev-api:
 	$(UV_BACKEND) uvicorn app.main:app --reload
+
+dev-web:
+	$(NPM_FRONTEND) run dev
+
+api-types: ## Regenerate frontend/src/api/schema.d.ts from the API's OpenAPI schema
+	$(UV_BACKEND) python -m app.export_openapi ../frontend/openapi.json
+	$(NPM_FRONTEND) run gen:api
 
 db: ## Start PostgreSQL and wait until it is healthy
 	docker compose up -d --wait db
