@@ -1,0 +1,89 @@
+/* Tokens follow the mockup (docs/trading_lots_app_mockup_english.html). Status colors
+   are defined here so later stages reuse them instead of inventing new ones. */
+:root {
+  --text-primary: #1f1e1d;
+  --text-secondary: #6b6a68;
+  --surface-1: #faf9f5;
+  --surface-2: #ffffff;
+  --border: #dedcd5;
+  --bg-neutral: #f0eee6;
+  --text-success: #2f6b2a;
+  --bg-success: #e3f0dc;
+  --text-warning: #8a5a00;
+  --bg-warning: #fbefd2;
+  --text-danger: #a3291f;
+  --bg-danger: #fbe3df;
+  --radius: 8px;
+
+  color: var(--text-primary);
+  background: var(--surface-1);
+  font-family:
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: 500;
+  margin: 0 0 12px;
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.app-header,
+.app-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 24px 0;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.app-header a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.brand {
+  font-weight: 500;
+}
+
+.app-header nav {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.app-header nav a {
+  color: var(--text-secondary);
+}
+
+.app-header nav a:hover,
+.app-header nav a.active {
+  color: var(--text-primary);
+}
+
+/* Phones: tighter side padding, and the nav takes its own row when it doesn't fit. */
+@media (max-width: 480px) {
+  .app-header,
+  .app-main {
+    padding-inline: 16px;
+  }
+}

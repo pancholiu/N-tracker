@@ -1,0 +1,2 @@
+# LF everywhere: Prettier and ruff expect it, and Makefiles break with CRLF.
+* text=auto eol=lf
