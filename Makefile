@@ -1,4 +1,4 @@
-.PHONY: help setup dev down test test-backend test-frontend lint lint-backend lint-frontend format
+.PHONY: help setup dev db migrate down test test-backend test-frontend lint lint-backend lint-frontend format
 
 UV_BACKEND := uv run --directory backend
 NPM_FRONTEND := npm --prefix frontend
@@ -11,8 +11,14 @@ setup: ## Install dependencies and the git pre-commit hooks
 	$(NPM_FRONTEND) ci
 	$(UV_BACKEND) pre-commit install
 
-dev: ## Start PostgreSQL (the API and web app join in stages 0.2 and 0.3)
+dev: db migrate ## Start PostgreSQL, apply migrations and run the API on :8000 (web app joins in 0.3)
+	$(UV_BACKEND) uvicorn app.main:app --reload
+
+db: ## Start PostgreSQL and wait until it is healthy
 	docker compose up -d --wait db
+
+migrate: ## Apply Alembic migrations to the main database
+	$(UV_BACKEND) alembic upgrade head
 
 down: ## Stop PostgreSQL (data is kept in a volume)
 	docker compose down

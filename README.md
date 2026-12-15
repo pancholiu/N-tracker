@@ -15,15 +15,22 @@ See [implementation-plan.md](implementation-plan.md) for the roadmap.
 ```sh
 cp .env.example .env   # optional: change the database credentials or port
 make setup             # install dependencies and the pre-commit hooks
-make dev               # start PostgreSQL on localhost:5432
+make dev               # start PostgreSQL, migrate, run the API
 ```
+
+The API runs on http://localhost:8000: `GET /health` checks the database
+connection and http://localhost:8000/docs shows the Swagger UI.
+Backend tests need PostgreSQL running (`make db`); they use their own
+`ntracker_test` database and roll back every test.
 
 ## Commands
 
 | Command       | What it does                                        |
 | ------------- | --------------------------------------------------- |
 | `make setup`  | Install backend and frontend deps, pre-commit hooks |
-| `make dev`    | Start PostgreSQL and wait until it is healthy       |
+| `make dev`    | Start PostgreSQL, migrate, run the API on :8000     |
+| `make db`     | Start PostgreSQL only and wait until it is healthy  |
+| `make migrate`| Apply Alembic migrations (`alembic upgrade head`)   |
 | `make down`   | Stop PostgreSQL (data stays in a Docker volume)     |
 | `make test`   | Run backend (pytest) and frontend (vitest) tests    |
 | `make lint`   | ruff, mypy, eslint, prettier and tsc, check only    |
