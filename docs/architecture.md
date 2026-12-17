@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phase 0 (foundation) is complete. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phase 0 (foundation) and stage 1.1 (stocks and purchases backend) are complete. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -19,7 +19,7 @@ This document describes the current structure and the rules that hold it togethe
 │  FastAPI  (:8000)                                                │
 │   api/      HTTP routers: validation, serialization              │
 │   domain/   pure business rules              (planned, 2.1)      │
-│   models    SQLAlchemy 2.0 ORM, on db.Base   (planned, 1.1+)     │
+│   models.py SQLAlchemy 2.0 ORM, on db.Base                       │
 │   config.py settings from environment / .env                     │
 └───────────────────────────────┬──────────────────────────────────┘
                                 │  psycopg
@@ -45,7 +45,7 @@ These rules apply to every stage. Most of the structure below exists to enforce 
    ```
    PostgreSQL NUMERIC → Python Decimal → JSON string "2235.00" → Intl.NumberFormat("2235.00")
    ```
-   No step calls `parseFloat`, `Number()` or any other float conversion.
+   No step calls `parseFloat`, `Number()` or any other float conversion. Columns use a fixed scale (quantity `NUMERIC(20,8)`, price `NUMERIC(20,6)`), so responses carry a predictable number of decimals. Requests must send decimals as strings too: JSON numbers are rejected with a 422 (see `api/decimals.py`).
 3. **The API contract is generated, not hand-written.** FastAPI's OpenAPI schema is the source of truth. `make api-types` turns it into `frontend/src/api/schema.d.ts`, and that file is never edited by hand.
 4. **Dependencies point inward.** `api/` may use `domain/` and the models, but `domain/` imports neither FastAPI nor SQLAlchemy.
 
@@ -56,7 +56,9 @@ These rules apply to every stage. Most of the structure below exists to enforce 
 | [main.py](../backend/app/main.py) | Creates the `FastAPI` app and registers routers. Holds no logic. |
 | [config.py](../backend/app/config.py) | `Settings` (pydantic-settings) reads the repo-root `.env`, the same file `docker-compose.yml` uses. Cached as a singleton via `get_settings()`. |
 | [db.py](../backend/app/db.py) | Engine, `SessionLocal`, the declarative `Base`, and the `get_db()` dependency (one session per request). |
-| [api/](../backend/app/api/) | One `APIRouter` per resource. Currently only [health.py](../backend/app/api/health.py) (`GET /health`, which also checks the database). |
+| [models.py](../backend/app/models.py) | ORM models and database enums. `Asset` (symbol, name, exchange, currency; symbol unique per exchange) and `Lot` (purchase date, quantity, price). `Currency` and `Exchange` are PostgreSQL enums: adding a value takes a migration. |
+| [api/](../backend/app/api/) | One `APIRouter` per resource, each with its own Pydantic request/response schemas: [health.py](../backend/app/api/health.py) (`GET /health`, which also checks the database), [assets.py](../backend/app/api/assets.py) and [lots.py](../backend/app/api/lots.py). |
+| [api/decimals.py](../backend/app/api/decimals.py) | `Quantity` and `Price` request types: string-only, > 0, and limited to their column's digits. They are where rule 2 is enforced at the API boundary. |
 | [export_openapi.py](../backend/app/export_openapi.py) | Dumps the OpenAPI schema for frontend type generation. |
 | `domain/` *(planned, 2.1)* | Pure functions: lot status, unrealized and realized gain, average price, per-stock summary, lot ordering. No I/O, so it can be tested with plain tables of cases. |
 
@@ -75,8 +77,11 @@ HTTP response
 
 - `Base.metadata` sets a **naming convention** for indexes and constraints. Constraint names are therefore deterministic, and later migrations can alter or drop them by name.
 - [migrations/env.py](../backend/migrations/env.py) builds the database URL from `Settings`, not from `alembic.ini`. It also accepts an existing connection, which the test suite uses.
-- A model and its migration ship in the same stage.
-- Planned data integrity features: foreign keys with `ON DELETE CASCADE` (deleting a stock removes its lots, prices and sales), and row locking with `SELECT … FOR UPDATE` when recording a sale, so concurrent sales can't oversell a lot (stage 3.1).
+- A model and its migration ship in the same stage. Migrations are hand-written, use short sequential ids (`0001`, `0002`, …) and spell out constraint names matching the naming convention.
+- [migrations/env.py](../backend/migrations/env.py) imports `app.models`, so `alembic check` can compare the models against the database.
+- **Cascading deletes live in PostgreSQL**, not in ORM relationships: foreign keys use `ON DELETE CASCADE`, and routers simply delete the parent row. Deleting an asset removes its lots (prices and sales will follow the same pattern), even from raw SQL.
+- Integrity rules are also database constraints: `CHECK (quantity > 0)`, `CHECK (price > 0)` and `UNIQUE (symbol, exchange)`. The API validates first for clear 422 errors, and a unique violation becomes a 409.
+- Planned: row locking with `SELECT … FOR UPDATE` when recording a sale, so concurrent sales can't oversell a lot (stage 3.1).
 
 ## Frontend (`frontend/src/`)
 
@@ -99,6 +104,7 @@ HTTP response
   - A separate `<POSTGRES_DB>_test` database is created if missing and migrated to `head` with the real Alembic migrations, once per test session.
   - Each test runs inside an outer transaction that is rolled back at the end. Session commits become `SAVEPOINT`s, so tests are isolated without recreating tables.
   - `TestClient` overrides `get_db` to use that per-test session.
+  - API tests go through `TestClient` (one file per resource, e.g. `test_assets.py`). Database-level guarantees, like the cascade, are also checked with raw SQL, so they don't depend on the ORM.
 - **Domain logic** *(planned, 2.1)*: table-driven tests against the worked example from the mockup, plus edge cases (price exactly at the margin, a fully sold lot, no price logged yet).
 - **Frontend:** Vitest unit tests next to the code, e.g. [money.test.ts](../frontend/src/format/money.test.ts).
 - **CI** ([.github/workflows/ci.yml](../.github/workflows/ci.yml)): runs lint and tests on every push. The same checks run locally through pre-commit.
