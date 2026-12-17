@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phase 0 (foundation) and stage 1.1 (stocks and purchases backend) are complete. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -89,12 +89,13 @@ HTTP response
 |---|---|
 | [main.tsx](../frontend/src/main.tsx) | Mounts the app inside `QueryClientProvider` and `BrowserRouter`. |
 | [App.tsx](../frontend/src/App.tsx) | Route table: Portfolio (`/`), Stock detail (`/stocks/:stockId`), Sales, Settings, and a 404 page, all inside `Layout`. |
-| [components/](../frontend/src/components/) | Shared UI, starting with `Layout` (the navigation bar). |
+| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. |
 | [pages/](../frontend/src/pages/) | One component per route. |
 | [api/client.ts](../frontend/src/api/client.ts) | `openapi-fetch` client typed against the generated `schema.d.ts`, with base URL `/api`. |
-| [format/](../frontend/src/format/) | Display formatting only. [money.ts](../frontend/src/format/money.ts) formats decimal strings per currency (US formatting; CLP and COP with 0 decimals; plain `$` symbol; typographic minus). |
+| [api/queries.ts](../frontend/src/api/queries.ts) | TanStack Query hooks for stocks and lots. Each mutation invalidates the list it changes, and HTTP errors become `Error`s carrying the API's message. |
+| [format/](../frontend/src/format/) | Display formatting only. [money.ts](../frontend/src/format/money.ts) formats decimal strings per currency (US formatting; CLP and COP with 0 decimals; plain `$` symbol; typographic minus). [quantity.ts](../frontend/src/format/quantity.ts) and [date.ts](../frontend/src/format/date.ts) do the same for units and dates. |
 
-**Data fetching:** pages call the typed client through TanStack Query, which handles caching and refetching. If an endpoint changes, the client stops type-checking until the frontend is updated.
+**Data fetching:** pages call the hooks in `api/queries.ts`, which wrap the typed client in TanStack Query for caching and refetching. The detail page finds its stock in the cached `/assets` list, so there is no `GET /assets/{id}`. If an endpoint changes, the client stops type-checking until the frontend is updated.
 
 **Dev proxy:** [vite.config.ts](../frontend/vite.config.ts) forwards `/api/*` to `http://localhost:8000` and strips the prefix. The browser only sees one origin, so no CORS configuration is needed in development.
 
@@ -106,7 +107,7 @@ HTTP response
   - `TestClient` overrides `get_db` to use that per-test session.
   - API tests go through `TestClient` (one file per resource, e.g. `test_assets.py`). Database-level guarantees, like the cascade, are also checked with raw SQL, so they don't depend on the ORM.
 - **Domain logic** *(planned, 2.1)*: table-driven tests against the worked example from the mockup, plus edge cases (price exactly at the margin, a fully sold lot, no price logged yet).
-- **Frontend:** Vitest unit tests next to the code, e.g. [money.test.ts](../frontend/src/format/money.test.ts).
+- **Frontend:** Vitest unit tests next to the code, e.g. [money.test.ts](../frontend/src/format/money.test.ts). [App.test.tsx](../frontend/src/App.test.tsx) runs whole user flows with Testing Library and jsdom, against an in-memory API ([fakeApi.ts](../frontend/src/test/fakeApi.ts)).
 - **CI** ([.github/workflows/ci.yml](../.github/workflows/ci.yml)): runs lint and tests on every push. The same checks run locally through pre-commit.
 
 ## Why a modular monolith

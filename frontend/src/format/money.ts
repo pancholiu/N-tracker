@@ -3,8 +3,9 @@
  * handed to Intl as strings (ES2023), so they are never turned into JavaScript numbers.
  */
 
-// Replaced by the generated enum once the backend defines currencies (stage 1.1).
-export type Currency = "CAD" | "CLP" | "COP" | "MXN" | "USD";
+import type { components } from "../api/schema";
+
+export type Currency = components["schemas"]["Currency"];
 
 type SignDisplay = "negative" | "exceptZero";
 
@@ -12,7 +13,7 @@ const DECIMAL = /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 const MINUS = "−";
 const formatters = new Map<string, Intl.NumberFormat>();
 
-function toDecimal(amount: string): Intl.StringNumericLiteral {
+export function toDecimal(amount: string): Intl.StringNumericLiteral {
   if (!DECIMAL.test(amount)) {
     throw new Error(`Not a decimal amount: "${amount}"`);
   }
