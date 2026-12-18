@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is stage 2.1 (the `domain/` calculation rules). Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -18,7 +18,7 @@ This document describes the current structure and the rules that hold it togethe
 ┌───────────────────────────────▼──────────────────────────────────┐
 │  FastAPI  (:8000)                                                │
 │   api/      HTTP routers: validation, serialization              │
-│   domain/   pure business rules              (planned, 2.1)      │
+│   domain/   pure business rules: status, gains, summaries        │
 │   models.py SQLAlchemy 2.0 ORM, on db.Base                       │
 │   config.py settings from environment / .env                     │
 └───────────────────────────────┬──────────────────────────────────┘
@@ -60,7 +60,7 @@ These rules apply to every stage. Most of the structure below exists to enforce 
 | [api/](../backend/app/api/) | One `APIRouter` per resource, each with its own Pydantic request/response schemas: [health.py](../backend/app/api/health.py) (`GET /health`, which also checks the database), [assets.py](../backend/app/api/assets.py) and [lots.py](../backend/app/api/lots.py). |
 | [api/decimals.py](../backend/app/api/decimals.py) | `Quantity` and `Price` request types: string-only, > 0, and limited to their column's digits. They are where rule 2 is enforced at the API boundary. |
 | [export_openapi.py](../backend/app/export_openapi.py) | Dumps the OpenAPI schema for frontend type generation. |
-| `domain/` *(planned, 2.1)* | Pure functions: lot status, unrealized and realized gain, average price, per-stock summary, lot ordering. No I/O, so it can be tested with plain tables of cases. |
+| [domain/lots.py](../backend/app/domain/lots.py) | Pure functions over plain `Decimal` values: lot status (green / amber / red), unrealized gain and %, lot ordering, and the per-stock summary (invested, average price, green count, each status's share of units left). No I/O, so it can be tested with plain tables of cases. Margins and percentages are ratios (`0.05` = 5%), and results are never rounded: display formatting rounds. With no price logged, status and unrealized figures are `None`. Lots with no units left are left out of the order, counts and shares. Realized gain follows in stage 3.1. |
 
 ### Request flow (target design)
 
@@ -106,7 +106,7 @@ HTTP response
   - Each test runs inside an outer transaction that is rolled back at the end. Session commits become `SAVEPOINT`s, so tests are isolated without recreating tables.
   - `TestClient` overrides `get_db` to use that per-test session.
   - API tests go through `TestClient` (one file per resource, e.g. `test_assets.py`). Database-level guarantees, like the cascade, are also checked with raw SQL, so they don't depend on the ORM.
-- **Domain logic** *(planned, 2.1)*: table-driven tests against the worked example from the mockup, plus edge cases (price exactly at the margin, a fully sold lot, no price logged yet).
+- **Domain logic** ([tests/test_domain_lots.py](../backend/tests/test_domain_lots.py)): table-driven tests against the worked example from the mockup (ABC), plus edge cases (price exactly at the margin, a fully sold lot, no price logged yet). They need no database.
 - **Frontend:** Vitest unit tests next to the code, e.g. [money.test.ts](../frontend/src/format/money.test.ts). [App.test.tsx](../frontend/src/App.test.tsx) runs whole user flows with Testing Library and jsdom, against an in-memory API ([fakeApi.ts](../frontend/src/test/fakeApi.ts)).
 - **CI** ([.github/workflows/ci.yml](../.github/workflows/ci.yml)): runs lint and tests on every push. The same checks run locally through pre-commit.
 
