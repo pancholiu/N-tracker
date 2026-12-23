@@ -1,4 +1,5 @@
-"""`/assets`: create, list and delete stocks. Deleting one deletes its lots (in the database)."""
+"""`/assets`: create, list and delete stocks. Deleting one deletes its lots and prices
+(in the database). The list carries each stock's summary, computed by domain/."""
 
 from typing import Annotated
 
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.summaries import StockSummaryRead, stock_states, summary_read
 from app.db import get_db
 from app.models import Asset, Currency, Exchange
 
@@ -36,6 +38,10 @@ class AssetRead(BaseModel):
     currency: Currency
 
 
+class AssetWithSummary(AssetRead):
+    summary: StockSummaryRead
+
+
 def get_asset_or_404(db: Session, asset_id: int) -> Asset:
     asset = db.get(Asset, asset_id)
     if asset is None:
@@ -59,9 +65,15 @@ def create_asset(body: AssetCreate, db: DbSession) -> AssetRead:
 
 
 @router.get("")
-def list_assets(db: DbSession) -> list[AssetRead]:
-    assets = db.scalars(select(Asset).order_by(Asset.symbol, Asset.exchange))
-    return [AssetRead.model_validate(a) for a in assets]
+def list_assets(db: DbSession) -> list[AssetWithSummary]:
+    assets = list(db.scalars(select(Asset).order_by(Asset.symbol, Asset.exchange)))
+    states = stock_states(db, [a.id for a in assets])
+    return [
+        AssetWithSummary(
+            **AssetRead.model_validate(a).model_dump(), summary=summary_read(states[a.id])
+        )
+        for a in assets
+    ]
 
 
 @router.delete("/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)

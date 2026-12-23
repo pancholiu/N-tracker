@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is stage 2.1 (the `domain/` calculation rules). Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so are stages 2.1 (the `domain/` calculation rules) and 2.2 (prices, margin and summaries in the API). Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -56,11 +56,13 @@ These rules apply to every stage. Most of the structure below exists to enforce 
 | [main.py](../backend/app/main.py) | Creates the `FastAPI` app and registers routers. Holds no logic. |
 | [config.py](../backend/app/config.py) | `Settings` (pydantic-settings) reads the repo-root `.env`, the same file `docker-compose.yml` uses. Cached as a singleton via `get_settings()`. |
 | [db.py](../backend/app/db.py) | Engine, `SessionLocal`, the declarative `Base`, and the `get_db()` dependency (one session per request). |
-| [models.py](../backend/app/models.py) | ORM models and database enums. `Asset` (symbol, name, exchange, currency; symbol unique per exchange) and `Lot` (purchase date, quantity, price). `Currency` and `Exchange` are PostgreSQL enums: adding a value takes a migration. |
-| [api/](../backend/app/api/) | One `APIRouter` per resource, each with its own Pydantic request/response schemas: [health.py](../backend/app/api/health.py) (`GET /health`, which also checks the database), [assets.py](../backend/app/api/assets.py) and [lots.py](../backend/app/api/lots.py). |
-| [api/decimals.py](../backend/app/api/decimals.py) | `Quantity` and `Price` request types: string-only, > 0, and limited to their column's digits. They are where rule 2 is enforced at the API boundary. |
+| [models.py](../backend/app/models.py) | ORM models and database enums. `Asset` (symbol, name, exchange, currency; symbol unique per exchange), `Lot` (purchase date, quantity, price), `PriceRecord` (one price per asset per day; the newest is the current price) and `AppSettings` (a single row, id 1, holding the margin as a percent). `Currency` and `Exchange` are PostgreSQL enums: adding a value takes a migration. |
+| [api/](../backend/app/api/) | One `APIRouter` per resource, each with its own Pydantic request/response schemas: [health.py](../backend/app/api/health.py) (`GET /health`, which also checks the database), [assets.py](../backend/app/api/assets.py) (the list carries each stock's summary), [lots.py](../backend/app/api/lots.py) (the list comes back in display order, with status), [prices.py](../backend/app/api/prices.py) (logging a second price on the same day replaces the first, via `INSERT … ON CONFLICT`), [settings.py](../backend/app/api/settings.py) and [portfolio.py](../backend/app/api/portfolio.py) (totals per currency). |
+| [api/summaries.py](../backend/app/api/summaries.py) | Loads lots, current prices (`DISTINCT ON`) and the margin for a batch of assets, runs them through `domain/`, and shapes the summary response. Shared by assets, lots and portfolio. |
+| [api/decimals.py](../backend/app/api/decimals.py) | `Quantity`, `Price` and `Margin` request types: string-only, in range, and limited to their column's digits. They are where rule 2 is enforced at the API boundary. `DecimalOut` writes computed figures in plain notation (never `0E-14`). **Percent convention:** `domain/` works in ratios (`0.05`), and the API speaks percents (`"5"`): the margin, every `*_pct` field and the status shares. `to_percent` converts at the boundary. |
 | [export_openapi.py](../backend/app/export_openapi.py) | Dumps the OpenAPI schema for frontend type generation. |
 | [domain/lots.py](../backend/app/domain/lots.py) | Pure functions over plain `Decimal` values: lot status (green / amber / red), unrealized gain and %, lot ordering, and the per-stock summary (invested, average price, green count, each status's share of units left). No I/O, so it can be tested with plain tables of cases. Margins and percentages are ratios (`0.05` = 5%), and results are never rounded: display formatting rounds. With no price logged, status and unrealized figures are `None`. Lots with no units left are left out of the order, counts and shares. Realized gain follows in stage 3.1. |
+| [domain/portfolio.py](../backend/app/domain/portfolio.py) | Per-currency totals from per-stock summaries. Currencies are never mixed. A stock with no price counts toward invested, but not toward the unrealized gain or its % base. |
 
 ### Request flow (target design)
 
@@ -79,7 +81,7 @@ HTTP response
 - [migrations/env.py](../backend/migrations/env.py) builds the database URL from `Settings`, not from `alembic.ini`. It also accepts an existing connection, which the test suite uses.
 - A model and its migration ship in the same stage. Migrations are hand-written, use short sequential ids (`0001`, `0002`, …) and spell out constraint names matching the naming convention.
 - [migrations/env.py](../backend/migrations/env.py) imports `app.models`, so `alembic check` can compare the models against the database.
-- **Cascading deletes live in PostgreSQL**, not in ORM relationships: foreign keys use `ON DELETE CASCADE`, and routers simply delete the parent row. Deleting an asset removes its lots (prices and sales will follow the same pattern), even from raw SQL.
+- **Cascading deletes live in PostgreSQL**, not in ORM relationships: foreign keys use `ON DELETE CASCADE`, and routers simply delete the parent row. Deleting an asset removes its lots and prices (sales will follow the same pattern), even from raw SQL.
 - Integrity rules are also database constraints: `CHECK (quantity > 0)`, `CHECK (price > 0)` and `UNIQUE (symbol, exchange)`. The API validates first for clear 422 errors, and a unique violation becomes a 409.
 - Planned: row locking with `SELECT … FOR UPDATE` when recording a sale, so concurrent sales can't oversell a lot (stage 3.1).
 

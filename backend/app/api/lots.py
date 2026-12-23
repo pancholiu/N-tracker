@@ -5,10 +5,11 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
 
 from app.api.assets import DbSession, get_asset_or_404
-from app.api.decimals import Price, Quantity
+from app.api.decimals import DecimalOut, Price, Quantity, to_percent
+from app.api.summaries import stock_states
+from app.domain.lots import LotStatus
 from app.models import Lot
 
 router = APIRouter(tags=["lots"])
@@ -30,6 +31,14 @@ class LotRead(BaseModel):
     price: Decimal
 
 
+class LotWithStatus(LotRead):
+    """Status and unrealized figures are None until the asset has a price."""
+
+    status: LotStatus | None
+    unrealized_gain: DecimalOut | None
+    unrealized_pct: DecimalOut | None
+
+
 @router.post("/assets/{asset_id}/lots", status_code=status.HTTP_201_CREATED)
 def create_lot(asset_id: int, body: LotCreate, db: DbSession) -> LotRead:
     get_asset_or_404(db, asset_id)
@@ -42,12 +51,23 @@ def create_lot(asset_id: int, body: LotCreate, db: DbSession) -> LotRead:
 
 
 @router.get("/assets/{asset_id}/lots")
-def list_lots(asset_id: int, db: DbSession) -> list[LotRead]:
+def list_lots(asset_id: int, db: DbSession) -> list[LotWithStatus]:
+    """In display order: green, amber, red, and by purchase date within each."""
     get_asset_or_404(db, asset_id)
-    lots = db.scalars(
-        select(Lot).where(Lot.asset_id == asset_id).order_by(Lot.purchased_on, Lot.id)
-    )
-    return [LotRead.model_validate(lot) for lot in lots]
+    summary = stock_states(db, [asset_id])[asset_id].summary
+    return [
+        LotWithStatus(
+            id=f.lot.id,
+            asset_id=asset_id,
+            purchased_on=f.lot.purchased_on,
+            quantity=f.lot.quantity,
+            price=f.lot.price,
+            status=f.status,
+            unrealized_gain=f.unrealized_gain,
+            unrealized_pct=to_percent(f.unrealized_pct),
+        )
+        for f in summary.lots
+    ]
 
 
 @router.delete("/lots/{lot_id}", status_code=status.HTTP_204_NO_CONTENT)

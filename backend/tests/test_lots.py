@@ -82,5 +82,5 @@ def test_delete_lot(client: TestClient, asset_id: int) -> None:
     drop = post_lot(client, asset_id).json()
 
     assert client.delete(f"/lots/{drop['id']}").status_code == 204
-    assert client.get(f"/assets/{asset_id}/lots").json() == [keep]
+    assert [lot["id"] for lot in client.get(f"/assets/{asset_id}/lots").json()] == [keep["id"]]
     assert client.delete(f"/lots/{drop['id']}").status_code == 404
