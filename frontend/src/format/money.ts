@@ -3,8 +3,9 @@
  * handed to Intl as strings (ES2023), so they are never turned into JavaScript numbers.
  */
 
-// Replaced by the generated enum once the backend defines currencies (stage 1.1).
-export type Currency = "CAD" | "CLP" | "COP" | "MXN" | "USD";
+import type { components } from "../api/schema";
+
+export type Currency = components["schemas"]["Currency"];
 
 type SignDisplay = "negative" | "exceptZero";
 
@@ -12,11 +13,17 @@ const DECIMAL = /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 const MINUS = "−";
 const formatters = new Map<string, Intl.NumberFormat>();
 
-function toDecimal(amount: string): Intl.StringNumericLiteral {
+export function toDecimal(amount: string): Intl.StringNumericLiteral {
   if (!DECIMAL.test(amount)) {
     throw new Error(`Not a decimal amount: "${amount}"`);
   }
   return amount as Intl.StringNumericLiteral;
+}
+
+/** The sign of a decimal string, read from its text: -1, 0 or 1. Picks colors, never math. */
+export function signOf(amount: string): -1 | 0 | 1 {
+  if (/^[+-]?0*\.?0*([eE].*)?$/.test(toDecimal(amount))) return 0;
+  return amount.startsWith("-") ? -1 : 1;
 }
 
 /** One cached formatter per currency and sign style: building one is not free. */

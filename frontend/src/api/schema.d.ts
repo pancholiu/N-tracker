@@ -21,10 +21,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets */
+        get: operations["list_assets_assets_get"];
+        put?: never;
+        /** Create Asset */
+        post: operations["create_asset_assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Asset */
+        delete: operations["delete_asset_assets__asset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{asset_id}/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Lots
+         * @description In display order: green, amber, red, and by purchase date within each.
+         */
+        get: operations["list_lots_assets__asset_id__lots_get"];
+        put?: never;
+        /** Create Lot */
+        post: operations["create_lot_assets__asset_id__lots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lots/{lot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Lot */
+        delete: operations["delete_lot_lots__lot_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{asset_id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Prices
+         * @description Newest first: the first entry is the current price.
+         */
+        get: operations["list_prices_assets__asset_id__prices_get"];
+        put?: never;
+        /**
+         * Log Price
+         * @description Logs the price for that day, replacing any price already logged on it.
+         */
+        post: operations["log_price_assets__asset_id__prices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/{price_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Price */
+        delete: operations["delete_price_prices__price_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Settings */
+        get: operations["read_settings_settings_get"];
+        /** Update Settings */
+        put: operations["update_settings_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Portfolio
+         * @description One entry per currency that has at least one stock, sorted by currency code.
+         */
+        get: operations["read_portfolio_portfolio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssetCreate */
+        AssetCreate: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            exchange: components["schemas"]["Exchange"];
+            currency: components["schemas"]["Currency"];
+        };
+        /** AssetRead */
+        AssetRead: {
+            /** Id */
+            id: number;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            exchange: components["schemas"]["Exchange"];
+            currency: components["schemas"]["Currency"];
+        };
+        /** AssetWithSummary */
+        AssetWithSummary: {
+            /** Id */
+            id: number;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            exchange: components["schemas"]["Exchange"];
+            currency: components["schemas"]["Currency"];
+            summary: components["schemas"]["StockSummaryRead"];
+        };
+        /**
+         * Currency
+         * @enum {string}
+         */
+        Currency: "CAD" | "CLP" | "COP" | "MXN" | "USD";
+        /**
+         * CurrencyTotalsRead
+         * @description Stocks with no price yet count toward invested, not toward the unrealized figures.
+         */
+        CurrencyTotalsRead: {
+            currency: components["schemas"]["Currency"];
+            /** Invested */
+            invested: string;
+            /** Unrealized Gain */
+            unrealized_gain: string | null;
+            /** Unrealized Pct */
+            unrealized_pct: string | null;
+        };
+        /**
+         * Exchange
+         * @description Stock exchanges. Adding one takes a migration (`ALTER TYPE exchange ADD VALUE ...`).
+         * @enum {string}
+         */
+        Exchange: "NYSE" | "NASDAQ" | "TSX" | "BCS" | "BVC" | "BMV";
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -37,6 +250,158 @@ export interface components {
              * @enum {string}
              */
             database: "ok" | "unreachable";
+        };
+        /** LotCreate */
+        LotCreate: {
+            /**
+             * Purchased On
+             * Format: date
+             */
+            purchased_on: string;
+            /**
+             * Quantity
+             * @example 10.50
+             */
+            quantity: string;
+            /**
+             * Price
+             * @example 10.50
+             */
+            price: string;
+        };
+        /** LotRead */
+        LotRead: {
+            /** Id */
+            id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * Purchased On
+             * Format: date
+             */
+            purchased_on: string;
+            /** Quantity */
+            quantity: string;
+            /** Price */
+            price: string;
+        };
+        /**
+         * LotStatus
+         * @enum {string}
+         */
+        LotStatus: "green" | "amber" | "red";
+        /**
+         * LotWithStatus
+         * @description Status and unrealized figures are None until the asset has a price.
+         */
+        LotWithStatus: {
+            /** Id */
+            id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * Purchased On
+             * Format: date
+             */
+            purchased_on: string;
+            /** Quantity */
+            quantity: string;
+            /** Price */
+            price: string;
+            status: components["schemas"]["LotStatus"] | null;
+            /** Unrealized Gain */
+            unrealized_gain: string | null;
+            /** Unrealized Pct */
+            unrealized_pct: string | null;
+        };
+        /** PriceCreate */
+        PriceCreate: {
+            /**
+             * Recorded On
+             * Format: date
+             */
+            recorded_on: string;
+            /**
+             * Price
+             * @example 10.50
+             */
+            price: string;
+        };
+        /** PriceRead */
+        PriceRead: {
+            /** Id */
+            id: number;
+            /** Asset Id */
+            asset_id: number;
+            /**
+             * Recorded On
+             * Format: date
+             */
+            recorded_on: string;
+            /** Price */
+            price: string;
+        };
+        /** SettingsRead */
+        SettingsRead: {
+            /** Margin Pct */
+            margin_pct: string;
+        };
+        /** SettingsUpdate */
+        SettingsUpdate: {
+            /**
+             * Margin Pct
+             * @example 10.50
+             */
+            margin_pct: string;
+        };
+        /**
+         * StatusShares
+         * @description Each status's share of the units left, as percents. The color bar's widths.
+         */
+        StatusShares: {
+            /** Green */
+            green: string;
+            /** Amber */
+            amber: string;
+            /** Red */
+            red: string;
+        };
+        /** StockSummaryRead */
+        StockSummaryRead: {
+            /** Current Price */
+            current_price: string | null;
+            /** Price Date */
+            price_date: string | null;
+            /** Units Left */
+            units_left: string;
+            /** Invested */
+            invested: string;
+            /** Average Price */
+            average_price: string | null;
+            /** Current Value */
+            current_value: string | null;
+            /** Unrealized Gain */
+            unrealized_gain: string | null;
+            /** Unrealized Pct */
+            unrealized_pct: string | null;
+            /** Green Count */
+            green_count: number;
+            /** Open Lot Count */
+            open_lot_count: number;
+            unit_shares_pct: components["schemas"]["StatusShares"] | null;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -72,6 +437,358 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    list_assets_assets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetWithSummary"][];
+                };
+            };
+        };
+    };
+    create_asset_assets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRead"];
+                };
+            };
+            /** @description Duplicate */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_asset_assets__asset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lots_assets__asset_id__lots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotWithStatus"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_lot_assets__asset_id__lots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_lot_lots__lot_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_prices_assets__asset_id__prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_price_assets__asset_id__prices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_price_prices__price_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_settings_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRead"];
+                };
+            };
+        };
+    };
+    update_settings_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_portfolio_portfolio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrencyTotalsRead"][];
                 };
             };
         };
