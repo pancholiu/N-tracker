@@ -2,13 +2,15 @@ import { useState } from "react";
 
 import { type Asset, type Lot, useDeleteLot } from "../api/queries";
 import { formatDate } from "../format/date";
-import { formatMoney } from "../format/money";
+import { formatMoney, formatSignedMoney } from "../format/money";
 import { formatQuantity } from "../format/quantity";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { gainClass, StatusPill } from "./Status";
 
-/** A stock's lots, in the order the API sends them. */
+/** A stock's lots, in the order the API sends them: green, amber, red. P/L and status
+ * stay empty until a price is logged. */
 export function LotsTable({ asset, lots }: { asset: Asset; lots: Lot[] }) {
-  const deleteLot = useDeleteLot(asset.id);
+  const deleteLot = useDeleteLot();
   const [deleting, setDeleting] = useState<Lot | null>(null);
 
   if (lots.length === 0) return <p className="muted">No purchases yet.</p>;
@@ -20,6 +22,8 @@ export function LotsTable({ asset, lots }: { asset: Asset; lots: Lot[] }) {
             <th>Date</th>
             <th className="number">Units</th>
             <th className="number">Bought at</th>
+            <th className="number">P/L</th>
+            <th>Status</th>
             <th aria-label="Actions" />
           </tr>
         </thead>
@@ -29,6 +33,18 @@ export function LotsTable({ asset, lots }: { asset: Asset; lots: Lot[] }) {
               <td>{formatDate(lot.purchased_on)}</td>
               <td className="number">{formatQuantity(lot.quantity)}</td>
               <td className="number">{formatMoney(lot.price, asset.currency)}</td>
+              {lot.unrealized_gain === null ? (
+                <td className="number muted">—</td>
+              ) : (
+                <td className={`number ${gainClass(lot.unrealized_gain)}`}>
+                  {formatSignedMoney(lot.unrealized_gain, asset.currency)}
+                </td>
+              )}
+              <td>
+                {lot.status && lot.unrealized_pct && (
+                  <StatusPill status={lot.status} pct={lot.unrealized_pct} />
+                )}
+              </td>
               <td className="number">
                 <button
                   className="subtle"

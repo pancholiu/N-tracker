@@ -65,6 +65,7 @@ class StockSummaryRead(BaseModel):
     units_left: DecimalOut
     invested: DecimalOut
     average_price: DecimalOut | None  # None when no units are left
+    current_value: DecimalOut | None  # None until a price is logged
     unrealized_gain: DecimalOut | None  # None until a price is logged
     unrealized_pct: DecimalOut | None
     green_count: int  # "1 of 3 green": green_count of open_lot_count
@@ -87,6 +88,7 @@ def summary_read(state: StockState) -> StockSummaryRead:
         units_left=s.units_left,
         invested=s.invested,
         average_price=s.average_price,
+        current_value=s.current_value,
         unrealized_gain=s.unrealized_gain,
         unrealized_pct=to_percent(s.unrealized_pct),
         green_count=s.green_count,

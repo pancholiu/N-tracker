@@ -52,7 +52,8 @@ class StockSummary:
     units_left: Decimal
     invested: Decimal  # Σ units left × purchase price
     average_price: Decimal | None  # None when no units are left
-    unrealized_gain: Decimal | None
+    current_value: Decimal | None  # units left × current price
+    unrealized_gain: Decimal | None  # current value − invested
     unrealized_pct: Decimal | None  # gain ÷ invested; None when nothing is invested
     green_count: int
     open_lot_count: int
@@ -97,10 +98,12 @@ def summarize_stock(
     units_left = sum((f.lot.units_left for f in ordered), ZERO)
     invested = sum((f.lot.units_left * f.lot.price for f in ordered), ZERO)
 
+    current_value: Decimal | None = None
     unrealized_gain: Decimal | None = None
     unit_shares: dict[LotStatus, Decimal] = {}
     if current_price is not None:
-        unrealized_gain = units_left * current_price - invested
+        current_value = units_left * current_price
+        unrealized_gain = current_value - invested
         if units_left > 0:
             unit_shares = {
                 status: sum((f.lot.units_left for f in ordered if f.status == status), ZERO)
@@ -113,6 +116,7 @@ def summarize_stock(
         units_left=units_left,
         invested=invested,
         average_price=invested / units_left if units_left > 0 else None,
+        current_value=current_value,
         unrealized_gain=unrealized_gain,
         unrealized_pct=(
             unrealized_gain / invested if unrealized_gain is not None and invested > 0 else None

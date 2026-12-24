@@ -20,6 +20,12 @@ export function toDecimal(amount: string): Intl.StringNumericLiteral {
   return amount as Intl.StringNumericLiteral;
 }
 
+/** The sign of a decimal string, read from its text: -1, 0 or 1. Picks colors, never math. */
+export function signOf(amount: string): -1 | 0 | 1 {
+  if (/^[+-]?0*\.?0*([eE].*)?$/.test(toDecimal(amount))) return 0;
+  return amount.startsWith("-") ? -1 : 1;
+}
+
 /** One cached formatter per currency and sign style: building one is not free. */
 function formatterFor(currency: Currency, signDisplay: SignDisplay): Intl.NumberFormat {
   const key = `${currency}:${signDisplay}`;

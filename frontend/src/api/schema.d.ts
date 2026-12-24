@@ -378,6 +378,8 @@ export interface components {
             invested: string;
             /** Average Price */
             average_price: string | null;
+            /** Current Value */
+            current_value: string | null;
             /** Unrealized Gain */
             unrealized_gain: string | null;
             /** Unrealized Pct */

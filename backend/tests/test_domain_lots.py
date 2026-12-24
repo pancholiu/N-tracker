@@ -87,6 +87,7 @@ def test_summary_of_abc_matches_the_mockup() -> None:
     assert summary.invested == D("2235.00")  # 15 × 10 + 50 × 30 + 30 × 19.50
     assert summary.average_price == D("2235") / D(95)
     assert f"{summary.average_price:.2f}" == "23.53"
+    assert summary.current_value == D("1900.00")  # 95 × 20
     assert summary.unrealized_gain == D(-335)
     assert summary.unrealized_pct == D(-335) / D(2235)
     assert f"{summary.unrealized_pct:.3f}" == "-0.150"
@@ -111,7 +112,7 @@ def test_summary_without_price() -> None:
     assert [f.lot.id for f in summary.lots] == [1, 2, 3]  # by date only
     assert (summary.invested, summary.units_left) == (D("2235.00"), D(95))
     assert summary.average_price == D("2235") / D(95)
-    assert (summary.unrealized_gain, summary.unrealized_pct) == (None, None)
+    assert summary.current_value is summary.unrealized_gain is summary.unrealized_pct is None
     assert (summary.green_count, summary.open_lot_count) == (0, 3)
     assert summary.unit_shares == {}
 

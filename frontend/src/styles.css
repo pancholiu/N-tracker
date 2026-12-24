@@ -13,6 +13,9 @@
   --bg-warning: #fbefd2;
   --text-danger: #a3291f;
   --bg-danger: #fbe3df;
+  --fill-success: #5a9e4b;
+  --fill-warning: #e0a526;
+  --fill-danger: #c9483b;
   --radius: 8px;
 
   color: var(--text-primary);
@@ -260,6 +263,141 @@ td.number {
 .dialog-actions {
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.gain {
+  color: var(--text-success);
+}
+
+.loss {
+  color: var(--text-danger);
+}
+
+/* Status colors: a pill's class is the lot status the API sends. */
+.pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--bg-neutral);
+}
+
+.pill.green {
+  color: var(--text-success);
+  background: var(--bg-success);
+}
+
+.pill.amber {
+  color: var(--text-warning);
+  background: var(--bg-warning);
+}
+
+.pill.red {
+  color: var(--text-danger);
+  background: var(--bg-danger);
+}
+
+.card-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.big-price {
+  font-size: 22px;
+  font-weight: 500;
+  margin-top: 6px;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.figures dt {
+  color: var(--text-secondary);
+}
+
+.figures dd {
+  margin: 0;
+  text-align: right;
+}
+
+.status-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.status-bar .green {
+  background: var(--fill-success);
+}
+
+.status-bar .amber {
+  background: var(--fill-warning);
+}
+
+.status-bar .red {
+  background: var(--fill-danger);
+}
+
+.totals {
+  margin-bottom: 16px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--bg-neutral);
+}
+
+.metric b {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 24px 0 16px;
+  font-size: 12px;
+}
+
+.settings-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.settings-form label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.settings-form input {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-primary);
 }
 
 /* Phones: tighter side padding, and the nav takes its own row when it doesn't fit. */

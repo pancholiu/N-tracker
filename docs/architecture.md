@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so are stages 2.1 (the `domain/` calculation rules) and 2.2 (prices, margin and summaries in the API). Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is phase 2 (prices and status colors): the `domain/` rules, the API that serves their results, and the screens that show them. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -61,7 +61,7 @@ These rules apply to every stage. Most of the structure below exists to enforce 
 | [api/summaries.py](../backend/app/api/summaries.py) | Loads lots, current prices (`DISTINCT ON`) and the margin for a batch of assets, runs them through `domain/`, and shapes the summary response. Shared by assets, lots and portfolio. |
 | [api/decimals.py](../backend/app/api/decimals.py) | `Quantity`, `Price` and `Margin` request types: string-only, in range, and limited to their column's digits. They are where rule 2 is enforced at the API boundary. `DecimalOut` writes computed figures in plain notation (never `0E-14`). **Percent convention:** `domain/` works in ratios (`0.05`), and the API speaks percents (`"5"`): the margin, every `*_pct` field and the status shares. `to_percent` converts at the boundary. |
 | [export_openapi.py](../backend/app/export_openapi.py) | Dumps the OpenAPI schema for frontend type generation. |
-| [domain/lots.py](../backend/app/domain/lots.py) | Pure functions over plain `Decimal` values: lot status (green / amber / red), unrealized gain and %, lot ordering, and the per-stock summary (invested, average price, green count, each status's share of units left). No I/O, so it can be tested with plain tables of cases. Margins and percentages are ratios (`0.05` = 5%), and results are never rounded: display formatting rounds. With no price logged, status and unrealized figures are `None`. Lots with no units left are left out of the order, counts and shares. Realized gain follows in stage 3.1. |
+| [domain/lots.py](../backend/app/domain/lots.py) | Pure functions over plain `Decimal` values: lot status (green / amber / red), unrealized gain and %, lot ordering, and the per-stock summary (invested, average price, current value, green count, each status's share of units left). No I/O, so it can be tested with plain tables of cases. Margins and percentages are ratios (`0.05` = 5%), and results are never rounded: display formatting rounds. With no price logged, status and unrealized figures are `None`. Lots with no units left are left out of the order, counts and shares. Realized gain follows in stage 3.1. |
 | [domain/portfolio.py](../backend/app/domain/portfolio.py) | Per-currency totals from per-stock summaries. Currencies are never mixed. A stock with no price counts toward invested, but not toward the unrealized gain or its % base. |
 
 ### Request flow (target design)
@@ -91,11 +91,11 @@ HTTP response
 |---|---|
 | [main.tsx](../frontend/src/main.tsx) | Mounts the app inside `QueryClientProvider` and `BrowserRouter`. |
 | [App.tsx](../frontend/src/App.tsx) | Route table: Portfolio (`/`), Stock detail (`/stocks/:stockId`), Sales, Settings, and a 404 page, all inside `Layout`. |
-| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. |
+| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. `Status.tsx` holds the status pill, the color legend and the gain/loss text color; `StockCard` is a portfolio card with its color bar. |
 | [pages/](../frontend/src/pages/) | One component per route. |
 | [api/client.ts](../frontend/src/api/client.ts) | `openapi-fetch` client typed against the generated `schema.d.ts`, with base URL `/api`. |
-| [api/queries.ts](../frontend/src/api/queries.ts) | TanStack Query hooks for stocks and lots. Each mutation invalidates the list it changes, and HTTP errors become `Error`s carrying the API's message. |
-| [format/](../frontend/src/format/) | Display formatting only. [money.ts](../frontend/src/format/money.ts) formats decimal strings per currency (US formatting; CLP and COP with 0 decimals; plain `$` symbol; typographic minus). [quantity.ts](../frontend/src/format/quantity.ts) and [date.ts](../frontend/src/format/date.ts) do the same for units and dates. |
+| [api/queries.ts](../frontend/src/api/queries.ts) | TanStack Query hooks for stocks, lots, prices, the portfolio totals and the settings. Every mutation refetches all queries on success: almost any change moves figures on other screens, and only the backend can recompute them. HTTP errors become `Error`s carrying the API's message. |
+| [format/](../frontend/src/format/) | Display formatting only. [money.ts](../frontend/src/format/money.ts) formats decimal strings per currency (US formatting; CLP and COP with 0 decimals; plain `$` symbol; typographic minus). [quantity.ts](../frontend/src/format/quantity.ts), [percent.ts](../frontend/src/format/percent.ts) and [date.ts](../frontend/src/format/date.ts) do the same for units, percents and dates. `signOf` reads a decimal string's sign from its text, to pick a color without doing math. |
 
 **Data fetching:** pages call the hooks in `api/queries.ts`, which wrap the typed client in TanStack Query for caching and refetching. The detail page finds its stock in the cached `/assets` list, so there is no `GET /assets/{id}`. If an endpoint changes, the client stops type-checking until the frontend is updated.
 
@@ -109,7 +109,7 @@ HTTP response
   - `TestClient` overrides `get_db` to use that per-test session.
   - API tests go through `TestClient` (one file per resource, e.g. `test_assets.py`). Database-level guarantees, like the cascade, are also checked with raw SQL, so they don't depend on the ORM.
 - **Domain logic** ([tests/test_domain_lots.py](../backend/tests/test_domain_lots.py)): table-driven tests against the worked example from the mockup (ABC), plus edge cases (price exactly at the margin, a fully sold lot, no price logged yet). They need no database.
-- **Frontend:** Vitest unit tests next to the code, e.g. [money.test.ts](../frontend/src/format/money.test.ts). [App.test.tsx](../frontend/src/App.test.tsx) runs whole user flows with Testing Library and jsdom, against an in-memory API ([fakeApi.ts](../frontend/src/test/fakeApi.ts)).
+- **Frontend:** Vitest unit tests next to the code, e.g. [money.test.ts](../frontend/src/format/money.test.ts). [App.test.tsx](../frontend/src/App.test.tsx) runs whole user flows with Testing Library and jsdom, against an in-memory API ([fakeApi.ts](../frontend/src/test/fakeApi.ts)). The fake stores what it receives and serves back seeded figures; it never computes statuses.
 - **CI** ([.github/workflows/ci.yml](../.github/workflows/ci.yml)): runs lint and tests on every push. The same checks run locally through pre-commit.
 
 ## Why a modular monolith

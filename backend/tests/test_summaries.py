@@ -71,6 +71,7 @@ def test_asset_summary(client: TestClient) -> None:
     assert D(summary["units_left"]) == D(100)
     assert D(summary["invested"]) == D(2285)
     assert D(summary["average_price"]) == D("22.85")
+    assert D(summary["current_value"]) == D(2000)
     assert D(summary["unrealized_gain"]) == D(-285)
     assert D(summary["unrealized_pct"]) == D(-285) / D(2285) * 100
     assert (summary["green_count"], summary["open_lot_count"]) == (1, 3)
@@ -84,7 +85,8 @@ def test_asset_summary_without_price(client: TestClient) -> None:
     summary = client.get("/assets").json()[0]["summary"]
     assert D(summary["invested"]) == D(2285)
     assert summary["current_price"] is summary["price_date"] is None
-    assert summary["unrealized_gain"] is summary["unit_shares_pct"] is None
+    assert summary["current_value"] is summary["unrealized_gain"] is None
+    assert summary["unit_shares_pct"] is None
 
 
 def test_raising_the_margin_turns_green_lots_amber(client: TestClient) -> None:

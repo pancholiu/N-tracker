@@ -1,4 +1,5 @@
-/** Queries and mutations for stocks (the API's "assets") and their lots. */
+/** Queries and mutations for stocks (the API's "assets"), lots, prices, the portfolio
+ * totals and the settings. */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -6,11 +7,12 @@ import { api } from "./client";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
-export type Asset = Schemas["AssetRead"];
-export type Lot = Schemas["LotRead"];
-
-const ASSETS_KEY = ["assets"];
-const lotsKey = (assetId: number) => ["lots", assetId];
+export type Asset = Schemas["AssetWithSummary"];
+export type Lot = Schemas["LotWithStatus"];
+export type LotStatus = Schemas["LotStatus"];
+export type Price = Schemas["PriceRead"];
+export type CurrencyTotals = Schemas["CurrencyTotalsRead"];
+export type Settings = Schemas["SettingsRead"];
 
 /** FastAPI sends `detail` as a string (404, 409) or as a list of field errors (422). */
 function errorMessage(body: unknown, status: number): string {
@@ -33,52 +35,73 @@ async function unwrap<T>(
   return data as T;
 }
 
+const path = (asset_id: number) => ({ params: { path: { asset_id } } });
+
+/**
+ * A mutation that refetches every query once it succeeds. Almost any change moves a figure
+ * on another screen (a price changes statuses, cards and totals), and the backend is what
+ * computes them, so everything is fetched again rather than tracking who depends on what.
+ */
+function useChange<T>(mutationFn: (variables: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    // Not awaited: deleting a stock unmounts its detail page, which must navigate away first.
+    onSuccess: () => void client.invalidateQueries(),
+  });
+}
+
 export function useAssets() {
-  return useQuery({ queryKey: ASSETS_KEY, queryFn: () => unwrap(api.GET("/assets")) });
+  return useQuery({ queryKey: ["assets"], queryFn: () => unwrap(api.GET("/assets")) });
 }
 
-export function useCreateAsset() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Schemas["AssetCreate"]) => unwrap(api.POST("/assets", { body })),
-    onSuccess: () => client.invalidateQueries({ queryKey: ASSETS_KEY }),
-  });
-}
+export const useCreateAsset = () =>
+  useChange((body: Schemas["AssetCreate"]) => unwrap(api.POST("/assets", { body })));
 
-export function useDeleteAsset() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (asset_id: number) =>
-      unwrap(api.DELETE("/assets/{asset_id}", { params: { path: { asset_id } } })),
-    // Not awaited: the refetch unmounts the detail page, which must navigate away first.
-    onSuccess: () => void client.invalidateQueries({ queryKey: ASSETS_KEY }),
-  });
-}
+export const useDeleteAsset = () =>
+  useChange((assetId: number) => unwrap(api.DELETE("/assets/{asset_id}", path(assetId))));
 
 export function useLots(assetId: number) {
   return useQuery({
-    queryKey: lotsKey(assetId),
-    queryFn: () =>
-      unwrap(api.GET("/assets/{asset_id}/lots", { params: { path: { asset_id: assetId } } })),
+    queryKey: ["lots", assetId],
+    queryFn: () => unwrap(api.GET("/assets/{asset_id}/lots", path(assetId))),
   });
 }
 
-export function useCreateLot(assetId: number) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Schemas["LotCreate"]) =>
-      unwrap(
-        api.POST("/assets/{asset_id}/lots", { params: { path: { asset_id: assetId } }, body }),
-      ),
-    onSuccess: () => client.invalidateQueries({ queryKey: lotsKey(assetId) }),
+export const useCreateLot = (assetId: number) =>
+  useChange((body: Schemas["LotCreate"]) =>
+    unwrap(api.POST("/assets/{asset_id}/lots", { ...path(assetId), body })),
+  );
+
+export const useDeleteLot = () =>
+  useChange((lot_id: number) =>
+    unwrap(api.DELETE("/lots/{lot_id}", { params: { path: { lot_id } } })),
+  );
+
+export function usePrices(assetId: number) {
+  return useQuery({
+    queryKey: ["prices", assetId],
+    queryFn: () => unwrap(api.GET("/assets/{asset_id}/prices", path(assetId))),
   });
 }
 
-export function useDeleteLot(assetId: number) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (lot_id: number) =>
-      unwrap(api.DELETE("/lots/{lot_id}", { params: { path: { lot_id } } })),
-    onSuccess: () => client.invalidateQueries({ queryKey: lotsKey(assetId) }),
-  });
+export const useLogPrice = (assetId: number) =>
+  useChange((body: Schemas["PriceCreate"]) =>
+    unwrap(api.POST("/assets/{asset_id}/prices", { ...path(assetId), body })),
+  );
+
+export const useDeletePrice = () =>
+  useChange((price_id: number) =>
+    unwrap(api.DELETE("/prices/{price_id}", { params: { path: { price_id } } })),
+  );
+
+export function usePortfolio() {
+  return useQuery({ queryKey: ["portfolio"], queryFn: () => unwrap(api.GET("/portfolio")) });
 }
+
+export function useSettings() {
+  return useQuery({ queryKey: ["settings"], queryFn: () => unwrap(api.GET("/settings")) });
+}
+
+export const useUpdateSettings = () =>
+  useChange((body: Schemas["SettingsUpdate"]) => unwrap(api.PUT("/settings", { body })));
