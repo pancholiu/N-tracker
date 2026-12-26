@@ -34,6 +34,7 @@ class LotRead(BaseModel):
 class LotWithStatus(LotRead):
     """Status and unrealized figures are None until the asset has a price."""
 
+    units_left: DecimalOut  # quantity minus the units sold: "15 / 20"
     status: LotStatus | None
     unrealized_gain: DecimalOut | None
     unrealized_pct: DecimalOut | None
@@ -52,7 +53,10 @@ def create_lot(asset_id: int, body: LotCreate, db: DbSession) -> LotRead:
 
 @router.get("/assets/{asset_id}/lots")
 def list_lots(asset_id: int, db: DbSession) -> list[LotWithStatus]:
-    """In display order: green, amber, red, and by purchase date within each."""
+    """In display order: green, amber, red, and by purchase date within each.
+
+    Fully sold lots are left out; their sales stay in `GET /sales`.
+    """
     get_asset_or_404(db, asset_id)
     summary = stock_states(db, [asset_id])[asset_id].summary
     return [
@@ -62,6 +66,7 @@ def list_lots(asset_id: int, db: DbSession) -> list[LotWithStatus]:
             purchased_on=f.lot.purchased_on,
             quantity=f.lot.quantity,
             price=f.lot.price,
+            units_left=f.lot.units_left,
             status=f.status,
             unrealized_gain=f.unrealized_gain,
             unrealized_pct=to_percent(f.unrealized_pct),

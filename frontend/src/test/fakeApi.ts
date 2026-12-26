@@ -26,6 +26,7 @@ export const EMPTY_SUMMARY: Asset["summary"] = {
   current_value: null,
   unrealized_gain: null,
   unrealized_pct: null,
+  realized_gain: "0",
   green_count: 0,
   open_lot_count: 0,
   unit_shares_pct: null,
@@ -61,7 +62,7 @@ const routes: Record<string, Handler> = {
       return detail(422, [{ loc: ["body", "quantity"], msg: "Input should be greater than 0" }]);
     }
     const noPrice = { status: null, unrealized_gain: null, unrealized_pct: null };
-    db.lots.push({ ...lot, ...noPrice, id: nextId++, asset_id: id });
+    db.lots.push({ ...lot, ...noPrice, units_left: lot.quantity, id: nextId++, asset_id: id });
     return created(db.lots.at(-1));
   },
   "DELETE /lots/:id": (id) => {

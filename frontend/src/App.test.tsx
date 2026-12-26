@@ -45,6 +45,7 @@ beforeEach(() => {
     current_value: "1400.00000000000000",
     unrealized_gain: "-300.00000000000000",
     unrealized_pct: "-17.64705882352941176470588235",
+    realized_gain: "0",
     green_count: 1,
     open_lot_count: 2,
     unit_shares_pct: { green: "28.57142857", amber: "0", red: "71.42857143" },
@@ -58,6 +59,7 @@ beforeEach(() => {
       ...lot,
       id: 11,
       purchased_on: "2020-12-01",
+      units_left: "20.00000000",
       status: "green",
       unrealized_gain: "200",
       unrealized_pct: "100",
@@ -68,14 +70,15 @@ beforeEach(() => {
       purchased_on: "2020-12-02",
       quantity: "50.00000000",
       price: "30.000000",
+      units_left: "50.00000000",
       status: "red",
       unrealized_gain: "-500",
       unrealized_pct: "-33.33",
     },
   ];
   db.prices = [{ id: 21, asset_id: 1, recorded_on: "2020-12-13", price: "20.000000" }];
-  const { invested, unrealized_gain, unrealized_pct } = summary;
-  db.portfolio = [{ currency: "USD", invested, unrealized_gain, unrealized_pct }];
+  const { invested, unrealized_gain, unrealized_pct, realized_gain } = summary;
+  db.portfolio = [{ currency: "USD", invested, unrealized_gain, unrealized_pct, realized_gain }];
   db.settings = { margin_pct: "5.00" };
 });
 afterEach(cleanup);

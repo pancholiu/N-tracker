@@ -2,7 +2,7 @@
 
 Amounts in different currencies are never added together. A stock with no price logged
 counts toward invested, but is left out of the unrealized figures (gain and its %), so
-one new stock doesn't blank its currency's total.
+one new stock doesn't blank its currency's total. Realized gain counts every stock.
 """
 
 from collections.abc import Iterable
@@ -17,19 +17,24 @@ class CurrencyTotals:
     invested: Decimal  # every stock
     unrealized_gain: Decimal | None  # priced stocks only; None when none has a price
     unrealized_pct: Decimal | None  # gain ÷ what's invested in the priced stocks
+    realized_gain: Decimal  # every stock
 
 
 def total_stocks(summaries: list[StockSummary]) -> CurrencyTotals:
     invested = sum((s.invested for s in summaries), ZERO)
+    realized = sum((s.realized_gain for s in summaries), ZERO)
     gains = [(s.unrealized_gain, s.invested) for s in summaries if s.unrealized_gain is not None]
     if not gains:
-        return CurrencyTotals(invested, unrealized_gain=None, unrealized_pct=None)
+        return CurrencyTotals(
+            invested, unrealized_gain=None, unrealized_pct=None, realized_gain=realized
+        )
     gain = sum((g for g, _ in gains), ZERO)
     priced_invested = sum((i for _, i in gains), ZERO)
     return CurrencyTotals(
         invested,
         unrealized_gain=gain,
         unrealized_pct=gain / priced_invested if priced_invested > 0 else None,
+        realized_gain=realized,
     )
 
 

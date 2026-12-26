@@ -66,6 +66,8 @@ export interface paths {
         /**
          * List Lots
          * @description In display order: green, amber, red, and by purchase date within each.
+         *
+         *     Fully sold lots are left out; their sales stay in `GET /sales`.
          */
         get: operations["list_lots_assets__asset_id__lots_get"];
         put?: never;
@@ -130,6 +132,60 @@ export interface paths {
         post?: never;
         /** Delete Price */
         delete: operations["delete_price_prices__price_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lots/{lot_id}/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Sale */
+        post: operations["create_sale_lots__lot_id__sales_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sales
+         * @description Newest first. `asset_id` narrows the history to one stock.
+         */
+        get: operations["list_sales_sales_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{sale_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Sale */
+        delete: operations["delete_sale_sales__sale_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -226,6 +282,8 @@ export interface components {
             unrealized_gain: string | null;
             /** Unrealized Pct */
             unrealized_pct: string | null;
+            /** Realized Gain */
+            realized_gain: string;
         };
         /**
          * Exchange
@@ -308,6 +366,8 @@ export interface components {
             quantity: string;
             /** Price */
             price: string;
+            /** Units Left */
+            units_left: string;
             status: components["schemas"]["LotStatus"] | null;
             /** Unrealized Gain */
             unrealized_gain: string | null;
@@ -340,6 +400,55 @@ export interface components {
             recorded_on: string;
             /** Price */
             price: string;
+        };
+        /** SaleCreate */
+        SaleCreate: {
+            /**
+             * Sold On
+             * Format: date
+             */
+            sold_on: string;
+            /**
+             * Quantity
+             * @example 10.50
+             */
+            quantity: string;
+            /**
+             * Price
+             * @example 10.50
+             */
+            price: string;
+        };
+        /**
+         * SaleRead
+         * @description A sale plus what a sales list shows about its lot and stock.
+         */
+        SaleRead: {
+            /** Id */
+            id: number;
+            /** Lot Id */
+            lot_id: number;
+            /** Asset Id */
+            asset_id: number;
+            /** Symbol */
+            symbol: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Purchased On
+             * Format: date
+             */
+            purchased_on: string;
+            /**
+             * Sold On
+             * Format: date
+             */
+            sold_on: string;
+            /** Quantity */
+            quantity: string;
+            /** Price */
+            price: string;
+            /** Realized Gain */
+            realized_gain: string;
         };
         /** SettingsRead */
         SettingsRead: {
@@ -384,6 +493,8 @@ export interface components {
             unrealized_gain: string | null;
             /** Unrealized Pct */
             unrealized_pct: string | null;
+            /** Realized Gain */
+            realized_gain: string;
             /** Green Count */
             green_count: number;
             /** Open Lot Count */
@@ -697,6 +808,108 @@ export interface operations {
             header?: never;
             path: {
                 price_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_sale_lots__lot_id__sales_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleRead"];
+                };
+            };
+            /** @description Not enough units left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sales_sales_get: {
+        parameters: {
+            query?: {
+                asset_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_sale_sales__sale_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sale_id: number;
             };
             cookie?: never;
         };

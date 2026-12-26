@@ -64,6 +64,26 @@ class Lot(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(PRICE_DIGITS, PRICE_PLACES))
 
 
+class Sale(Base):
+    """Units sold from one lot. Deleted by the database when its lot is deleted.
+
+    A lot's sales never add up to more than its quantity. A CHECK can't see other rows,
+    so POST /lots/{id}/sales enforces it while holding a lock on the lot.
+    """
+
+    __tablename__ = "sales"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("price > 0", name="price_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lot_id: Mapped[int] = mapped_column(ForeignKey("lots.id", ondelete="CASCADE"), index=True)
+    sold_on: Mapped[date]
+    quantity: Mapped[Decimal] = mapped_column(Numeric(QUANTITY_DIGITS, QUANTITY_PLACES))
+    price: Mapped[Decimal] = mapped_column(Numeric(PRICE_DIGITS, PRICE_PLACES))
+
+
 class PriceRecord(Base):
     """An asset's price on one day. The newest one is the asset's current price.
 
