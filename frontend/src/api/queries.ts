@@ -1,5 +1,5 @@
-/** Queries and mutations for stocks (the API's "assets"), lots, prices, the portfolio
- * totals and the settings. */
+/** Queries and mutations for stocks (the API's "assets"), lots, sales, prices, the
+ * portfolio totals and the settings. */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -10,6 +10,7 @@ type Schemas = components["schemas"];
 export type Asset = Schemas["AssetWithSummary"];
 export type Lot = Schemas["LotWithStatus"];
 export type LotStatus = Schemas["LotStatus"];
+export type Sale = Schemas["SaleRead"];
 export type Price = Schemas["PriceRead"];
 export type CurrencyTotals = Schemas["CurrencyTotalsRead"];
 export type Settings = Schemas["SettingsRead"];
@@ -76,6 +77,24 @@ export const useCreateLot = (assetId: number) =>
 export const useDeleteLot = () =>
   useChange((lot_id: number) =>
     unwrap(api.DELETE("/lots/{lot_id}", { params: { path: { lot_id } } })),
+  );
+
+/** One stock's sales, or everyone's when there is no `assetId`. */
+export function useSales(assetId?: number) {
+  return useQuery({
+    queryKey: ["sales", assetId ?? "all"],
+    queryFn: () => unwrap(api.GET("/sales", { params: { query: { asset_id: assetId } } })),
+  });
+}
+
+export const useCreateSale = (lot_id: number) =>
+  useChange((body: Schemas["SaleCreate"]) =>
+    unwrap(api.POST("/lots/{lot_id}/sales", { params: { path: { lot_id } }, body })),
+  );
+
+export const useDeleteSale = () =>
+  useChange((sale_id: number) =>
+    unwrap(api.DELETE("/sales/{sale_id}", { params: { path: { sale_id } } })),
   );
 
 export function usePrices(assetId: number) {

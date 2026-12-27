@@ -20,6 +20,11 @@ export function toDecimal(amount: string): Intl.StringNumericLiteral {
   return amount as Intl.StringNumericLiteral;
 }
 
+/** For filling in inputs: "20.000000" is `20`, "19.500000" is `19.5`. */
+export function trimZeros(amount: string): string {
+  return amount.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+}
+
 /** The sign of a decimal string, read from its text: -1, 0 or 1. Picks colors, never math. */
 export function signOf(amount: string): -1 | 0 | 1 {
   if (/^[+-]?0*\.?0*([eE].*)?$/.test(toDecimal(amount))) return 0;

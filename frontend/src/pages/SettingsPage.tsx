@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { type Settings, useSettings, useUpdateSettings } from "../api/queries";
 import { QueryStatus } from "../components/QueryStatus";
+import { trimZeros } from "../format/money";
 
 /** The global minimum margin a lot's gain must reach to turn green. */
 function MarginForm({ settings }: { settings: Settings }) {
@@ -24,7 +25,7 @@ function MarginForm({ settings }: { settings: Settings }) {
           inputMode="decimal"
           autoComplete="off"
           // "5.00" from the API reads better as "5" while typing.
-          defaultValue={settings.margin_pct.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")}
+          defaultValue={trimZeros(settings.margin_pct)}
         />
       </label>
       <button className="primary" disabled={update.isPending}>

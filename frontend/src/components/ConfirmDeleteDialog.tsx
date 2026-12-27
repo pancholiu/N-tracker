@@ -5,6 +5,8 @@ interface ConfirmDeleteDialogProps {
   name: string;
   /** What the database will delete along with it, e.g. ["2 lots"]. */
   alsoDeletes?: string[];
+  /** Any other effect of the delete. */
+  note?: string;
   pending: boolean;
   error: Error | null;
   onConfirm: () => void;
@@ -15,6 +17,7 @@ interface ConfirmDeleteDialogProps {
 export function ConfirmDeleteDialog({
   name,
   alsoDeletes = [],
+  note,
   onConfirm,
   ...dialog
 }: ConfirmDeleteDialogProps) {
@@ -36,6 +39,7 @@ export function ConfirmDeleteDialog({
           </ul>
         </>
       )}
+      {note && <p>{note}</p>}
       <p className="muted">This can’t be undone.</p>
     </FormDialog>
   );

@@ -51,6 +51,10 @@ export function StockCard({ asset }: { asset: Asset }) {
             {formatSignedMoney(s.unrealized_gain, asset.currency)}
           </dd>
         )}
+        <dt>Realized</dt>
+        <dd className={gainClass(s.realized_gain)}>
+          {formatSignedMoney(s.realized_gain, asset.currency)}
+        </dd>
       </dl>
       {shares && (
         <div className="status-bar" aria-hidden="true">

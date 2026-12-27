@@ -221,6 +221,7 @@ td.number {
 
 .menu-items {
   position: absolute;
+  z-index: 1; /* over the menus of the table rows below */
   right: 0;
   margin-top: 4px;
   padding: 4px;
@@ -263,6 +264,24 @@ td.number {
 .dialog-actions {
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+.preview {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.row-actions button,
+.row-actions .menu summary {
+  padding: 2px 10px;
+  font-size: 12px;
 }
 
 .small {

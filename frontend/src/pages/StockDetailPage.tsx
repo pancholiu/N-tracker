@@ -7,6 +7,7 @@ import {
   useDeleteAsset,
   useLots,
   usePrices,
+  useSales,
   useSettings,
 } from "../api/queries";
 import { ActionMenu } from "../components/ActionMenu";
@@ -16,15 +17,11 @@ import { LogPriceDialog } from "../components/LogPriceDialog";
 import { LotsTable } from "../components/LotsTable";
 import { PriceHistory } from "../components/PriceHistory";
 import { QueryStatus } from "../components/QueryStatus";
+import { SalesTable } from "../components/SalesTable";
 import { StatusLegend } from "../components/Status";
 import { formatMoney } from "../format/money";
 import { formatPercent } from "../format/percent";
-
-/** "2 lots", "1 price"; nothing for zero. */
-function count(items: unknown[] | undefined, noun: string): string[] {
-  if (!items?.length) return [];
-  return [`${items.length} ${noun}${items.length === 1 ? "" : "s"}`];
-}
+import { countOf } from "../format/quantity";
 
 /** Finds the stock in the portfolio's list, so both pages share one cached query. */
 export function StockDetailPage() {
@@ -47,6 +44,7 @@ export function StockDetailPage() {
 function StockDetail({ asset }: { asset: Asset }) {
   const navigate = useNavigate();
   const lots = useLots(asset.id);
+  const sales = useSales(asset.id);
   const prices = usePrices(asset.id);
   const settings = useSettings();
   const deleteAsset = useDeleteAsset();
@@ -54,10 +52,19 @@ function StockDetail({ asset }: { asset: Asset }) {
   const closeDialog = () => setOpenDialog(null);
   const { current_price } = asset.summary;
 
-  const dependents =
-    lots.data && prices.data
-      ? [...count(lots.data, "lot"), ...count(prices.data, "price")]
-      : ["All its lots and prices"]; // the lists may still be loading
+  let dependents = ["All its lots, prices and sales"]; // the lists may still be loading
+  if (lots.data && prices.data && sales.data) {
+    // The API's lots leave out the fully sold ones, but those still have sales.
+    const lotIds = new Set([
+      ...lots.data.map(({ id }) => id),
+      ...sales.data.map(({ lot_id }) => lot_id),
+    ]);
+    dependents = [
+      ...countOf(lotIds.size, "lot"),
+      ...countOf(prices.data.length, "price"),
+      ...countOf(sales.data.length, "sale"),
+    ];
+  }
 
   return (
     <>
@@ -91,10 +98,14 @@ function StockDetail({ asset }: { asset: Asset }) {
         </div>
       </div>
       {lots.data ? (
-        <LotsTable asset={asset} lots={lots.data} />
+        <LotsTable asset={asset} lots={lots.data} sales={sales.data} />
       ) : (
         <QueryStatus error={lots.error} />
       )}
+      <section className="section">
+        <h2>Sales</h2>
+        {sales.data ? <SalesTable sales={sales.data} /> : <QueryStatus error={sales.error} />}
+      </section>
       {prices.data ? (
         <PriceHistory asset={asset} prices={prices.data} />
       ) : (

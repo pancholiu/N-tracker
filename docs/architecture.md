@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is phase 2 (prices and status colors): the `domain/` rules, the API that serves their results, and the screens that show them. Phase 3 (sales) has its backend; the screens come in stage 3.2. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is phase 2 (prices and status colors): the `domain/` rules, the API that serves their results, and the screens that show them. Phase 3 (sales) is complete too. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -40,7 +40,7 @@ This document describes the current structure and the rules that hold it togethe
 
 These rules apply to every stage. Most of the structure below exists to enforce them.
 
-1. **Calculations live only in the backend.** Lot status (green / amber / red), gains, averages and summaries are computed in the backend's `domain/` module. The frontend displays and formats values; it never derives them. The "is this lot worth selling?" rule therefore exists in exactly one place.
+1. **Calculations live only in the backend.** Lot status (green / amber / red), gains, averages and summaries are computed in the backend's `domain/` module. The frontend displays and formats values; it never derives them. The "is this lot worth selling?" rule therefore exists in exactly one place. The one exception is the Sell dialog's live preview of the realized gain, in [salePreview.ts](../frontend/src/salePreview.ts): it mirrors `sale_gain` with exact `BigInt` math, is only displayed, and is never sent. If `sale_gain` changes, change it too.
 2. **Decimals never become floating-point numbers.** Money and quantities follow one path end to end:
    ```
    PostgreSQL NUMERIC → Python Decimal → JSON string "2235.00" → Intl.NumberFormat("2235.00")
@@ -92,10 +92,10 @@ HTTP response
 |---|---|
 | [main.tsx](../frontend/src/main.tsx) | Mounts the app inside `QueryClientProvider` and `BrowserRouter`. |
 | [App.tsx](../frontend/src/App.tsx) | Route table: Portfolio (`/`), Stock detail (`/stocks/:stockId`), Sales, Settings, and a 404 page, all inside `Layout`. |
-| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. `Status.tsx` holds the status pill, the color legend and the gain/loss text color; `StockCard` is a portfolio card with its color bar. |
+| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. `Status.tsx` holds the status pill, the color legend and the gain/loss text color; `StockCard` is a portfolio card with its color bar; `SalesTable` lists sales on both the detail page and the Sales page. |
 | [pages/](../frontend/src/pages/) | One component per route. |
 | [api/client.ts](../frontend/src/api/client.ts) | `openapi-fetch` client typed against the generated `schema.d.ts`, with base URL `/api`. |
-| [api/queries.ts](../frontend/src/api/queries.ts) | TanStack Query hooks for stocks, lots, prices, the portfolio totals and the settings. Every mutation refetches all queries on success: almost any change moves figures on other screens, and only the backend can recompute them. HTTP errors become `Error`s carrying the API's message. |
+| [api/queries.ts](../frontend/src/api/queries.ts) | TanStack Query hooks for stocks, lots, sales, prices, the portfolio totals and the settings. Every mutation refetches all queries on success: almost any change moves figures on other screens, and only the backend can recompute them. HTTP errors become `Error`s carrying the API's message. |
 | [format/](../frontend/src/format/) | Display formatting only. [money.ts](../frontend/src/format/money.ts) formats decimal strings per currency (US formatting; CLP and COP with 0 decimals; plain `$` symbol; typographic minus). [quantity.ts](../frontend/src/format/quantity.ts), [percent.ts](../frontend/src/format/percent.ts) and [date.ts](../frontend/src/format/date.ts) do the same for units, percents and dates. `signOf` reads a decimal string's sign from its text, to pick a color without doing math. |
 
 **Data fetching:** pages call the hooks in `api/queries.ts`, which wrap the typed client in TanStack Query for caching and refetching. The detail page finds its stock in the cached `/assets` list, so there is no `GET /assets/{id}`. If an endpoint changes, the client stops type-checking until the frontend is updated.
