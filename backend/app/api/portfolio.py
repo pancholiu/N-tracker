@@ -1,4 +1,4 @@
-"""`/portfolio`: invested and unrealized totals per currency, computed by domain/."""
+"""`/portfolio`: invested, unrealized and realized totals per currency, computed by domain/."""
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -20,6 +20,7 @@ class CurrencyTotalsRead(BaseModel):
     invested: DecimalOut
     unrealized_gain: DecimalOut | None  # None when no stock in this currency has a price
     unrealized_pct: DecimalOut | None
+    realized_gain: DecimalOut
 
 
 @router.get("")
@@ -34,6 +35,7 @@ def read_portfolio(db: DbSession) -> list[CurrencyTotalsRead]:
             invested=t.invested,
             unrealized_gain=t.unrealized_gain,
             unrealized_pct=to_percent(t.unrealized_pct),
+            realized_gain=t.realized_gain,
         )
         for currency, t in totals.items()
     ]

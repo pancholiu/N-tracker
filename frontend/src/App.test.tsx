@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { App } from "./App";
+import { todayIso } from "./format/date";
 import { db } from "./test/fakeApi";
 
 vi.mock("./api/client", async () => ({ api: (await import("./test/fakeApi")).api }));
@@ -45,6 +46,7 @@ beforeEach(() => {
     current_value: "1400.00000000000000",
     unrealized_gain: "-300.00000000000000",
     unrealized_pct: "-17.64705882352941176470588235",
+    realized_gain: "40.00000000000000",
     green_count: 1,
     open_lot_count: 2,
     unit_shares_pct: { green: "28.57142857", amber: "0", red: "71.42857143" },
@@ -58,8 +60,9 @@ beforeEach(() => {
       ...lot,
       id: 11,
       purchased_on: "2020-12-01",
+      units_left: "15.00000000",
       status: "green",
-      unrealized_gain: "200",
+      unrealized_gain: "150",
       unrealized_pct: "100",
     },
     {
@@ -68,14 +71,29 @@ beforeEach(() => {
       purchased_on: "2020-12-02",
       quantity: "50.00000000",
       price: "30.000000",
+      units_left: "50.00000000",
       status: "red",
       unrealized_gain: "-500",
       unrealized_pct: "-33.33",
     },
   ];
   db.prices = [{ id: 21, asset_id: 1, recorded_on: "2020-12-13", price: "20.000000" }];
-  const { invested, unrealized_gain, unrealized_pct } = summary;
-  db.portfolio = [{ currency: "USD", invested, unrealized_gain, unrealized_pct }];
+  db.sales = [
+    {
+      id: 31,
+      lot_id: 11,
+      asset_id: 1,
+      symbol: "ABC",
+      currency: "USD",
+      purchased_on: "2020-12-01",
+      sold_on: "2020-12-10",
+      quantity: "5.00000000",
+      price: "18.000000",
+      realized_gain: "40.00000000000000",
+    },
+  ];
+  const { invested, unrealized_gain, unrealized_pct, realized_gain } = summary;
+  db.portfolio = [{ currency: "USD", invested, unrealized_gain, unrealized_pct, realized_gain }];
   db.settings = { margin_pct: "5.00" };
 });
 afterEach(cleanup);
@@ -105,7 +123,8 @@ it("shows each stock's figures, the totals per currency and the margin", async (
   }
   expect(within(card).getByText("−$300.00").className).toBe("loss");
   expect(screen.getByText("USD · unrealized")).toBeTruthy();
-  expect(screen.getByText("−17.6%")).toBeTruthy();
+  expect(within(card).getByText("+$40.00").className).toBe("gain");
+  expect(screen.getByText("−17.6% · realized +$40.00")).toBeTruthy();
   expect(await screen.findByText("Minimum margin: 5%")).toBeTruthy();
 });
 
@@ -113,7 +132,7 @@ it("shows each lot's gain with the color the API gave it", async () => {
   openApp("/stocks/1");
   expect(await screen.findByRole("heading", { name: "ABC · $20.00" })).toBeTruthy();
   expect(await screen.findByText(/5% margin \(global\)/)).toBeTruthy();
-  expect(screen.getByRole("cell", { name: "+$200.00" }).className).toContain("gain");
+  expect(screen.getByRole("cell", { name: "+$150.00" }).className).toContain("gain");
   expect(screen.getByText("+100.0%").className).toBe("pill green");
   expect(screen.getByText("−33.3%").className).toBe("pill red");
 });
@@ -172,14 +191,76 @@ it("adds a purchase, sending the decimals exactly as typed", async () => {
   expect(screen.getByRole("cell", { name: "$19.50" })).toBeTruthy();
 });
 
-it("deletes a lot only after confirming", async () => {
+it("sells from a lot, starting from what's left at the current price", async () => {
   openApp("/stocks/1");
-  await user.click(await button("Delete Dec 1, 2020 lot"));
+  expect(await screen.findByRole("cell", { name: "15 / 20" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "50" })).toBeTruthy();
+  await user.click(await button("Sell Dec 1, 2020 lot"));
+  const quantity = dialog().getByLabelText<HTMLInputElement>("Quantity");
+  const price = dialog().getByLabelText<HTMLInputElement>("Sale price (USD)");
+  expect([quantity.value, price.value]).toEqual(["15", "20"]);
+  expect(dialog().getByLabelText<HTMLInputElement>("Date").value).toBe(todayIso());
+  expect(dialog().getByText("+$150.00 (+100.0%)").className).toBe("gain");
+
+  await user.clear(quantity);
+  expect(dialog().getByText("—")).toBeTruthy();
+  await user.type(quantity, "2.50");
+  await user.clear(price);
+  await user.type(price, "9");
+  expect(dialog().getByText("−$2.50 (−10.0%)").className).toBe("loss");
+
+  await user.click(dialog().getByRole("button", { name: "Confirm sale" }));
+  await dialogIsClosed();
+  expect(db.sales[0]).toMatchObject({ lot_id: 11, quantity: "2.50", price: "9" });
+  expect(db.sales[0]?.sold_on).toBe(todayIso());
+  expect(await screen.findByText("2.5 units from the Dec 1, 2020 lot at $9.00")).toBeTruthy();
+});
+
+it("keeps the sell form open when the lot doesn't have enough units", async () => {
+  openApp("/stocks/1");
+  await user.click(await button("Sell Dec 1, 2020 lot"));
+  await user.clear(dialog().getByLabelText("Quantity"));
+  await user.type(dialog().getByLabelText("Quantity"), "999");
+  await user.click(dialog().getByRole("button", { name: "Confirm sale" }));
+  expect((await dialog().findByRole("alert")).textContent).toBe("Only 20 units left in this lot");
+});
+
+it("lists only this stock's sales on its page", async () => {
+  db.sales.push({ ...db.sales[0]!, id: 32, asset_id: 2, symbol: "XYZ", quantity: "7" });
+  openApp("/stocks/1");
+  expect(await screen.findByText("5 units from the Dec 1, 2020 lot at $18.00")).toBeTruthy();
+  expect(screen.queryByText(/^7 units/)).toBeNull();
+});
+
+it("lists every stock's sales on the Sales page, and deletes one after confirming", async () => {
+  db.sales.push({ ...db.sales[0]!, id: 32, asset_id: 2, symbol: "XYZ", quantity: "7" });
+  openApp("/sales");
+  expect(await screen.findByRole("link", { name: "XYZ" })).toBeTruthy();
+  expect(screen.getAllByRole("cell", { name: "+$40.00" })).toHaveLength(2);
+
+  await user.click(await button("Delete Dec 10, 2020 ABC sale"));
+  expect(dialog().getByText("The Dec 1, 2020 lot gets 5 units back.")).toBeTruthy();
+  await user.click(dialog().getByRole("button", { name: "Delete" }));
+  await dialogIsClosed();
+  expect(db.sales.map(({ id }) => id)).toEqual([32]);
+  await waitFor(() => expect(screen.queryByRole("link", { name: "ABC" })).toBeNull());
+});
+
+it("deletes a lot only after confirming", async () => {
+  const askToDelete = async () => {
+    await user.click(await screen.findByLabelText("More actions for Dec 1, 2020 lot"));
+    // Every lot's menu has this button; the first lot's comes first.
+    await user.click(screen.getAllByRole("button", { name: "Delete lot" })[0]!);
+  };
+  openApp("/stocks/1");
+  await screen.findByText(/^5 units/); // the sales have loaded
+  await askToDelete();
+  expect(dialog().getByText("1 sale")).toBeTruthy();
   await user.click(dialog().getByRole("button", { name: "Cancel" }));
   await dialogIsClosed();
   expect(db.lots).toHaveLength(2);
 
-  await user.click(await button("Delete Dec 1, 2020 lot"));
+  await askToDelete();
   await user.click(dialog().getByRole("button", { name: "Delete" }));
   await dialogIsClosed();
   expect(db.lots.map(({ id }) => id)).toEqual([12]);
@@ -187,12 +268,16 @@ it("deletes a lot only after confirming", async () => {
 });
 
 it("says what else goes when deleting a stock, then returns to the portfolio", async () => {
+  // From a fully sold lot, which the API leaves out of the lots it sends.
+  db.sales.push({ ...db.sales[0]!, id: 32, lot_id: 13 });
   openApp("/stocks/1");
-  await screen.findByRole("heading", { name: "Price history" }); // both lists loaded
+  await screen.findByRole("heading", { name: "Price history" });
+  await screen.findAllByText(/^5 units/); // every list loaded
   await user.click(screen.getByLabelText("More actions"));
   await user.click(await button("Delete stock"));
-  expect(dialog().getByText("2 lots")).toBeTruthy();
+  expect(dialog().getByText("3 lots")).toBeTruthy();
   expect(dialog().getByText("1 price")).toBeTruthy();
+  expect(dialog().getByText("2 sales")).toBeTruthy();
 
   await user.click(dialog().getByRole("button", { name: "Delete" }));
   expect(await screen.findByText(/No stocks yet/)).toBeTruthy();

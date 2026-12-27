@@ -1,5 +1,5 @@
-"""`/assets`: create, list and delete stocks. Deleting one deletes its lots and prices
-(in the database). The list carries each stock's summary, computed by domain/."""
+"""`/assets`: create, list and delete stocks. Deleting one deletes its lots, prices
+and sales (in the database). The list carries each stock's summary, computed by domain/."""
 
 from typing import Annotated
 

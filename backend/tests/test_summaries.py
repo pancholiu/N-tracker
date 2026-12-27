@@ -1,6 +1,6 @@
 """Status and summaries in `/assets`, `/assets/{id}/lots` and `/portfolio`.
 
-ABC from the mockup, without its sale (sales come in stage 3.1): Dec 1 (20 at $10),
+ABC from the mockup, without its sale (test_sales.py covers sales): Dec 1 (20 at $10),
 Dec 2 (50 at $30), Dec 5 (30 at $19.50), logged at $20. Invested $2,285, worth $2,000.
 Exact figures are domain/'s job (test_domain_*); these check the wiring and the units.
 """

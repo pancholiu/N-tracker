@@ -5,8 +5,10 @@ Conventions:
 - Margins and percentages are ratios: 5% is `Decimal("0.05")`, -15% is `Decimal("-0.15")`.
 - `current_price is None` means no price has been logged yet: status and unrealized
   figures are then `None`, while invested, units and average price are still computed.
-- Every per-stock figure counts only units still held. Fully sold lots (no units left)
-  are left out of the lot order, the green count and the status shares.
+- Every per-stock figure except realized gain counts only units still held. Fully sold
+  lots (no units left) are left out of the lot order, the green count and the status shares.
+- Realized gain comes from the units already sold, so it includes fully sold lots and
+  doesn't need a current price.
 """
 
 import enum
@@ -29,13 +31,15 @@ STATUS_ORDER = (LotStatus.GREEN, LotStatus.AMBER, LotStatus.RED)
 
 @dataclass(frozen=True)
 class LotInput:
-    """The values of one purchase that the rules need. `units_left` excludes units sold."""
+    """The values of one purchase that the rules need. `units_left` excludes units sold,
+    and `realized_gain` is what those sold units gained (both from sales.py)."""
 
     id: int
     purchased_on: date
     quantity: Decimal
     price: Decimal
     units_left: Decimal
+    realized_gain: Decimal = ZERO
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,7 @@ class StockSummary:
     current_value: Decimal | None  # units left × current price
     unrealized_gain: Decimal | None  # current value − invested
     unrealized_pct: Decimal | None  # gain ÷ invested; None when nothing is invested
+    realized_gain: Decimal  # from every lot's sales, fully sold lots included
     green_count: int
     open_lot_count: int
     unit_shares: dict[LotStatus, Decimal]  # each status's share of units left; empty if no price
@@ -121,6 +126,7 @@ def summarize_stock(
         unrealized_pct=(
             unrealized_gain / invested if unrealized_gain is not None and invested > 0 else None
         ),
+        realized_gain=sum((lot.realized_gain for lot in lots), ZERO),
         green_count=sum(1 for f in ordered if f.status == LotStatus.GREEN),
         open_lot_count=len(ordered),
         unit_shares=unit_shares,

@@ -8,9 +8,9 @@ import { StockCard } from "../components/StockCard";
 import { formatSignedMoney } from "../format/money";
 import { formatPercent, formatSignedPercent } from "../format/percent";
 
-/** One currency's unrealized gain. Currencies are never added together. */
+/** One currency's unrealized and realized gain. Currencies are never added together. */
 function TotalsCard({ totals }: { totals: CurrencyTotals }) {
-  const { currency, unrealized_gain, unrealized_pct } = totals;
+  const { currency, unrealized_gain, unrealized_pct, realized_gain } = totals;
   return (
     <div className="metric">
       <span className="muted small">{currency} · unrealized</span>
@@ -21,6 +21,7 @@ function TotalsCard({ totals }: { totals: CurrencyTotals }) {
       )}
       <span className="small">
         {unrealized_pct === null ? "No prices logged yet" : formatSignedPercent(unrealized_pct)}
+        {` · realized ${formatSignedMoney(realized_gain, currency)}`}
       </span>
     </div>
   );
