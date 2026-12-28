@@ -15,6 +15,7 @@ import { BuyDialog } from "../components/BuyDialog";
 import { ConfirmDeleteDialog } from "../components/ConfirmDeleteDialog";
 import { LogPriceDialog } from "../components/LogPriceDialog";
 import { LotsTable } from "../components/LotsTable";
+import { PriceChart } from "../components/PriceChart";
 import { PriceHistory } from "../components/PriceHistory";
 import { QueryStatus } from "../components/QueryStatus";
 import { SalesTable } from "../components/SalesTable";
@@ -97,6 +98,9 @@ function StockDetail({ asset }: { asset: Asset }) {
           </ActionMenu>
         </div>
       </div>
+      {lots.data && prices.data && (
+        <PriceChart asset={asset} lots={lots.data} prices={prices.data} />
+      )}
       {lots.data ? (
         <LotsTable asset={asset} lots={lots.data} sales={sales.data} />
       ) : (

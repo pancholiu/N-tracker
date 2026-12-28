@@ -109,10 +109,13 @@ def test_portfolio_totals_per_currency(client: TestClient) -> None:
     assert [t["currency"] for t in totals] == ["CLP", "USD"]
     assert D(totals[0]["invested"]) == D(0)
     assert totals[0]["unrealized_gain"] is totals[0]["unrealized_pct"] is None
+    assert totals[0]["current_value"] is None
     usd = totals[1]
     assert D(usd["invested"]) == D(2335)  # XYZ's $50 counts here...
     assert D(usd["unrealized_gain"]) == D(-285)  # ...but not here,
     assert D(usd["unrealized_pct"]) == D(-285) / D(2285) * 100  # nor in the % base.
+    assert D(usd["current_value"]) == D(2000)
+    assert D(usd["priced_invested"]) == D(2285)
 
 
 def test_empty_portfolio(client: TestClient) -> None:

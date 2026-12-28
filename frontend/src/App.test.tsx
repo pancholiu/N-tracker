@@ -20,6 +20,11 @@ HTMLDialogElement.prototype.close = function () {
   this.dispatchEvent(new Event("close"));
 };
 
+// Nor does it have matchMedia. Tests get the desktop layout unless they set this.
+let narrowScreen = false;
+window.matchMedia = () =>
+  Object.assign(new EventTarget(), { matches: narrowScreen }) as MediaQueryList;
+
 const user = userEvent.setup();
 const button = (name: string) => screen.findByRole("button", { name });
 const dialog = () => within(screen.getByRole("dialog"));
@@ -37,6 +42,7 @@ function openApp(path: string) {
 
 // ABC with a $20 price: what the API would send. The fake serves it as seeded.
 beforeEach(() => {
+  narrowScreen = false;
   const summary = {
     current_price: "20.000000",
     price_date: "2020-12-13",
@@ -92,8 +98,18 @@ beforeEach(() => {
       realized_gain: "40.00000000000000",
     },
   ];
-  const { invested, unrealized_gain, unrealized_pct, realized_gain } = summary;
-  db.portfolio = [{ currency: "USD", invested, unrealized_gain, unrealized_pct, realized_gain }];
+  const { invested, unrealized_gain, unrealized_pct, realized_gain, current_value } = summary;
+  db.portfolio = [
+    {
+      currency: "USD",
+      invested: "1750.00000000000000", // includes a stock with no price
+      unrealized_gain,
+      unrealized_pct,
+      realized_gain,
+      current_value,
+      priced_invested: invested,
+    },
+  ];
   db.settings = { margin_pct: "5.00" };
 });
 afterEach(cleanup);
@@ -125,6 +141,9 @@ it("shows each stock's figures, the totals per currency and the margin", async (
   expect(screen.getByText("USD · unrealized")).toBeTruthy();
   expect(within(card).getByText("+$40.00").className).toBe("gain");
   expect(screen.getByText("−17.6% · realized +$40.00")).toBeTruthy();
+  const value = screen.getByText("USD · current value").parentElement!;
+  expect(within(value).getByText("$1,400.00")).toBeTruthy();
+  expect(within(value).getByText("invested $1,700.00")).toBeTruthy();
   expect(await screen.findByText("Minimum margin: 5%")).toBeTruthy();
 });
 
@@ -135,6 +154,31 @@ it("shows each lot's gain with the color the API gave it", async () => {
   expect(screen.getByRole("cell", { name: "+$150.00" }).className).toContain("gain");
   expect(screen.getByText("+100.0%").className).toBe("pill green");
   expect(screen.getByText("−33.3%").className).toBe("pill red");
+});
+
+it("charts the price against each purchase price, in the color of its status", async () => {
+  db.prices.push(
+    { id: 22, asset_id: 1, recorded_on: "2020-12-05", price: "25.000000" },
+    { id: 23, asset_id: 1, recorded_on: "2020-12-01", price: "10.000000" },
+  );
+  db.lots.push({ ...db.lots[0]!, id: 13 }); // same price as another lot: no second label
+  openApp("/stocks/1");
+  const chart = await screen.findByRole("figure", { name: "ABC price chart" });
+  expect(within(chart).getByText("$10.00").getAttribute("fill")).toBe("var(--text-success)");
+  expect(within(chart).getByText("$30.00").getAttribute("fill")).toBe("var(--text-danger)");
+  expect(chart.querySelectorAll(".recharts-reference-line")).toHaveLength(2);
+  expect(chart.querySelectorAll(".recharts-reference-dot")).toHaveLength(1);
+  expect(within(chart).getByText("Dec 1, 2020")).toBeTruthy();
+  expect(within(chart).getByText("Dec 13, 2020")).toBeTruthy();
+  expect(within(chart).queryByText("Dec 5, 2020")).toBeNull();
+});
+
+it("shows no chart until a price is logged", async () => {
+  db.prices = [];
+  openApp("/stocks/1");
+  expect(await screen.findByText("No prices logged yet.")).toBeTruthy();
+  expect(await button("Sell Dec 1, 2020 lot")).toBeTruthy();
+  expect(screen.queryByRole("figure")).toBeNull();
 });
 
 it("logs a price, sending it exactly as typed", async () => {
@@ -265,6 +309,39 @@ it("deletes a lot only after confirming", async () => {
   await dialogIsClosed();
   expect(db.lots.map(({ id }) => id)).toEqual([12]);
   expect(screen.queryByText("Dec 1, 2020")).toBeNull();
+});
+
+it("shows the lots as cards on a phone, which sell when tapped or swiped", async () => {
+  narrowScreen = true;
+  openApp("/stocks/1");
+  const card = await button("Dec 1, 2020 · 15 / 20 u. +100.0% at $10.00 · +$150.00");
+  expect(card.closest("li")?.className).toBe("lot-card green");
+  expect(screen.queryByRole("columnheader", { name: "Left" })).toBeNull();
+
+  await user.click(card);
+  expect(dialog().getByRole("heading", { name: "Sell Dec 1, 2020 lot" })).toBeTruthy();
+  await user.click(dialog().getByRole("button", { name: "Cancel" }));
+  await dialogIsClosed();
+
+  await user.click(await button("Sell Dec 2, 2020 lot")); // what the swipe reveals
+  expect(dialog().getByRole("heading", { name: "Sell Dec 2, 2020 lot" })).toBeTruthy();
+});
+
+it("deletes a lot from its card's menu", async () => {
+  narrowScreen = true;
+  openApp("/stocks/1");
+  await user.click(await screen.findByLabelText("More actions for Dec 1, 2020 lot"));
+  await user.click(screen.getAllByRole("button", { name: "Delete lot" })[0]!);
+  await user.click(dialog().getByRole("button", { name: "Delete" }));
+  await dialogIsClosed();
+  expect(db.lots.map(({ id }) => id)).toEqual([12]);
+});
+
+it("shows a card without gain or color until a price is logged", async () => {
+  narrowScreen = true;
+  db.lots = [{ ...db.lots[1]!, status: null, unrealized_gain: null, unrealized_pct: null }];
+  openApp("/stocks/1");
+  expect(await button("Dec 2, 2020 · 50 u. at $30.00")).toBeTruthy();
 });
 
 it("says what else goes when deleting a stock, then returns to the portfolio", async () => {

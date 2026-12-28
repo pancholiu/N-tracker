@@ -1,8 +1,9 @@
 """Portfolio totals: per-stock summaries added up per currency.
 
 Amounts in different currencies are never added together. A stock with no price logged
-counts toward invested, but is left out of the unrealized figures (gain and its %), so
-one new stock doesn't blank its currency's total. Realized gain counts every stock.
+counts toward invested, but is left out of the current value and the unrealized figures
+(gain and its %), so one new stock doesn't blank its currency's total. Realized gain
+counts every stock.
 """
 
 from collections.abc import Iterable
@@ -18,23 +19,33 @@ class CurrencyTotals:
     unrealized_gain: Decimal | None  # priced stocks only; None when none has a price
     unrealized_pct: Decimal | None  # gain ÷ what's invested in the priced stocks
     realized_gain: Decimal  # every stock
+    current_value: Decimal | None  # priced stocks only; None when none has a price
+    priced_invested: Decimal  # priced stocks only: current value − this = unrealized gain
 
 
 def total_stocks(summaries: list[StockSummary]) -> CurrencyTotals:
     invested = sum((s.invested for s in summaries), ZERO)
     realized = sum((s.realized_gain for s in summaries), ZERO)
-    gains = [(s.unrealized_gain, s.invested) for s in summaries if s.unrealized_gain is not None]
-    if not gains:
+    priced = [(s.current_value, s.invested) for s in summaries if s.current_value is not None]
+    if not priced:
         return CurrencyTotals(
-            invested, unrealized_gain=None, unrealized_pct=None, realized_gain=realized
+            invested,
+            unrealized_gain=None,
+            unrealized_pct=None,
+            realized_gain=realized,
+            current_value=None,
+            priced_invested=ZERO,
         )
-    gain = sum((g for g, _ in gains), ZERO)
-    priced_invested = sum((i for _, i in gains), ZERO)
+    current_value = sum((v for v, _ in priced), ZERO)
+    priced_invested = sum((i for _, i in priced), ZERO)
+    gain = current_value - priced_invested
     return CurrencyTotals(
         invested,
         unrealized_gain=gain,
         unrealized_pct=gain / priced_invested if priced_invested > 0 else None,
         realized_gain=realized,
+        current_value=current_value,
+        priced_invested=priced_invested,
     )
 
 

@@ -272,7 +272,8 @@ export interface components {
         Currency: "CAD" | "CLP" | "COP" | "MXN" | "USD";
         /**
          * CurrencyTotalsRead
-         * @description Stocks with no price yet count toward invested, not toward the unrealized figures.
+         * @description Stocks with no price yet count toward invested, not toward the current value,
+         *     priced_invested or the unrealized figures.
          */
         CurrencyTotalsRead: {
             currency: components["schemas"]["Currency"];
@@ -284,6 +285,10 @@ export interface components {
             unrealized_pct: string | null;
             /** Realized Gain */
             realized_gain: string;
+            /** Current Value */
+            current_value: string | null;
+            /** Priced Invested */
+            priced_invested: string;
         };
         /**
          * Exchange
