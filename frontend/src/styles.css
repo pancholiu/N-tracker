@@ -296,6 +296,25 @@ td.number {
   color: var(--text-danger);
 }
 
+.price-chart {
+  margin: 12px 0 4px;
+  font-size: 11px;
+}
+
+.chart-tooltip {
+  display: flex;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.chart-tooltip b {
+  font-weight: 500;
+}
+
 /* Status colors: a pill's class is the lot status the API sends. */
 .pill {
   display: inline-block;

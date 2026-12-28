@@ -10,7 +10,7 @@ App that tracks stock purchases lot by lot and shows which lots are worth sellin
 ## Rules that always apply
 
 - **Calculations live only in the backend** (`domain/` module). The frontend displays and formats; it never computes status, gains or averages. One exception: the Sell dialog's live preview of the realized gain (`frontend/src/salePreview.ts`), which is display-only.
-- **Decimals:** `NUMERIC` in PostgreSQL, strings in the API. Never convert money or quantities to JavaScript numbers.
+- **Decimals:** `NUMERIC` in PostgreSQL, strings in the API. Never convert money or quantities to JavaScript numbers. One exception: the price chart (`frontend/src/components/PriceChart.tsx`) converts prices to numbers to position points and lines, never for the text it shows.
 - **UI language:** English, US number formatting.
 - **Stage size:** 200–400 hand-written lines, tests included. Don't pull work forward from later stages; note it in the PR's "out of scope" instead.
 

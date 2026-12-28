@@ -137,6 +137,31 @@ it("shows each lot's gain with the color the API gave it", async () => {
   expect(screen.getByText("−33.3%").className).toBe("pill red");
 });
 
+it("charts the price against each purchase price, in the color of its status", async () => {
+  db.prices.push(
+    { id: 22, asset_id: 1, recorded_on: "2020-12-05", price: "25.000000" },
+    { id: 23, asset_id: 1, recorded_on: "2020-12-01", price: "10.000000" },
+  );
+  db.lots.push({ ...db.lots[0]!, id: 13 }); // same price as another lot: no second label
+  openApp("/stocks/1");
+  const chart = await screen.findByRole("figure", { name: "ABC price chart" });
+  expect(within(chart).getByText("$10.00").getAttribute("fill")).toBe("var(--text-success)");
+  expect(within(chart).getByText("$30.00").getAttribute("fill")).toBe("var(--text-danger)");
+  expect(chart.querySelectorAll(".recharts-reference-line")).toHaveLength(2);
+  expect(chart.querySelectorAll(".recharts-reference-dot")).toHaveLength(1);
+  expect(within(chart).getByText("Dec 1, 2020")).toBeTruthy();
+  expect(within(chart).getByText("Dec 13, 2020")).toBeTruthy();
+  expect(within(chart).queryByText("Dec 5, 2020")).toBeNull();
+});
+
+it("shows no chart until a price is logged", async () => {
+  db.prices = [];
+  openApp("/stocks/1");
+  expect(await screen.findByText("No prices logged yet.")).toBeTruthy();
+  expect(await button("Sell Dec 1, 2020 lot")).toBeTruthy();
+  expect(screen.queryByRole("figure")).toBeNull();
+});
+
 it("logs a price, sending it exactly as typed", async () => {
   openApp("/stocks/1");
   await user.click(await button("Log price"));

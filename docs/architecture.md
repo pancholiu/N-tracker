@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is phase 2 (prices and status colors): the `domain/` rules, the API that serves their results, and the screens that show them. Phase 3 (sales) is complete too. Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is phase 2 (prices and status colors): the `domain/` rules, the API that serves their results, and the screens that show them. Phase 3 (sales) is complete too, and so is the price chart (stage 4.1). Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -33,7 +33,7 @@ This document describes the current structure and the rules that hold it togethe
 | Database | PostgreSQL, run with `docker-compose.yml` |
 | Migrations | Alembic |
 | Backend | Python, FastAPI, SQLAlchemy 2.0, pydantic-settings, managed with uv |
-| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, openapi-fetch |
+| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, openapi-fetch, Recharts |
 | Tooling | ruff, mypy (strict), pytest · eslint, prettier, tsc, vitest · pre-commit · GitHub Actions |
 
 ## Architectural rules
@@ -45,7 +45,7 @@ These rules apply to every stage. Most of the structure below exists to enforce 
    ```
    PostgreSQL NUMERIC → Python Decimal → JSON string "2235.00" → Intl.NumberFormat("2235.00")
    ```
-   No step calls `parseFloat`, `Number()` or any other float conversion. Columns use a fixed scale (quantity `NUMERIC(20,8)`, price `NUMERIC(20,6)`), so responses carry a predictable number of decimals. Requests must send decimals as strings too: JSON numbers are rejected with a 422 (see `api/decimals.py`).
+   No step calls `parseFloat`, `Number()` or any other float conversion. The one exception is [PriceChart.tsx](../frontend/src/components/PriceChart.tsx): Recharts can only place numbers, so prices are converted there to position points and lines. The text it shows is still formatted from the API's strings. Columns use a fixed scale (quantity `NUMERIC(20,8)`, price `NUMERIC(20,6)`), so responses carry a predictable number of decimals. Requests must send decimals as strings too: JSON numbers are rejected with a 422 (see `api/decimals.py`).
 3. **The API contract is generated, not hand-written.** FastAPI's OpenAPI schema is the source of truth. `make api-types` turns it into `frontend/src/api/schema.d.ts`, and that file is never edited by hand.
 4. **Dependencies point inward.** `api/` may use `domain/` and the models, but `domain/` imports neither FastAPI nor SQLAlchemy.
 
@@ -92,7 +92,7 @@ HTTP response
 |---|---|
 | [main.tsx](../frontend/src/main.tsx) | Mounts the app inside `QueryClientProvider` and `BrowserRouter`. |
 | [App.tsx](../frontend/src/App.tsx) | Route table: Portfolio (`/`), Stock detail (`/stocks/:stockId`), Sales, Settings, and a 404 page, all inside `Layout`. |
-| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. `Status.tsx` holds the status pill, the color legend and the gain/loss text color; `StockCard` is a portfolio card with its color bar; `SalesTable` lists sales on both the detail page and the Sales page. |
+| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. `Status.tsx` holds the status pill, the color legend and the gain/loss text color; `StockCard` is a portfolio card with its color bar; `PriceChart` draws the price history against each purchase price, using [spreadLabels.ts](../frontend/src/spreadLabels.ts) to keep close labels apart; `SalesTable` lists sales on both the detail page and the Sales page. |
 | [pages/](../frontend/src/pages/) | One component per route. |
 | [api/client.ts](../frontend/src/api/client.ts) | `openapi-fetch` client typed against the generated `schema.d.ts`, with base URL `/api`. |
 | [api/queries.ts](../frontend/src/api/queries.ts) | TanStack Query hooks for stocks, lots, sales, prices, the portfolio totals and the settings. Every mutation refetches all queries on success: almost any change moves figures on other screens, and only the backend can recompute them. HTTP errors become `Error`s carrying the API's message. |
