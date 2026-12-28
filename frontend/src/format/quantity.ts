@@ -13,6 +13,13 @@ export function formatUnits(quantity: string): string {
   return `${units} ${units === "1" ? "unit" : "units"}`;
 }
 
+/** What's left of a lot: `15 / 20` once some units were sold, plain `20` before that. */
+export function formatUnitsLeft(lot: { units_left: string; quantity: string }): string {
+  const left = formatQuantity(lot.units_left);
+  const bought = formatQuantity(lot.quantity);
+  return left === bought ? left : `${left} / ${bought}`;
+}
+
 /** For "this will also delete" lists: ["2 lots"], ["1 price"], and nothing for zero. */
 export function countOf(count: number, noun: string): string[] {
   return count === 0 ? [] : [`${count} ${noun}${count === 1 ? "" : "s"}`];

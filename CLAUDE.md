@@ -17,7 +17,7 @@ App that tracks stock purchases lot by lot and shows which lots are worth sellin
 ## Commands
 
 - `make setup`: install backend (uv) and frontend (npm) deps and the pre-commit hooks.
-- `make dev`: start PostgreSQL in Docker, apply migrations, run the API with reload on :8000 and the Vite app on :5173, which proxies `/api` to the API (`make down` stops the database). `make db` starts only PostgreSQL; `make migrate` runs `alembic upgrade head`.
+- `make dev`: start PostgreSQL in Docker, apply migrations, run the API with reload on :8000 and the Vite app on :5173, which proxies `/api` to the API. Both listen on `0.0.0.0`, so a phone on the same wifi can open the app (`make down` stops the database). `make db` starts only PostgreSQL; `make migrate` runs `alembic upgrade head`.
 - Backend tests need PostgreSQL up; they create and migrate a separate `<POSTGRES_DB>_test` database.
 - `make api-types`: regenerate `frontend/src/api/schema.d.ts` from FastAPI's OpenAPI schema. Run it after any API change and commit the result; never edit that file by hand.
 - `make test`: pytest + vitest. `make test-backend` / `make test-frontend` run one side.

@@ -20,6 +20,11 @@ HTMLDialogElement.prototype.close = function () {
   this.dispatchEvent(new Event("close"));
 };
 
+// Nor does it have matchMedia. Tests get the desktop layout unless they set this.
+let narrowScreen = false;
+window.matchMedia = () =>
+  Object.assign(new EventTarget(), { matches: narrowScreen }) as MediaQueryList;
+
 const user = userEvent.setup();
 const button = (name: string) => screen.findByRole("button", { name });
 const dialog = () => within(screen.getByRole("dialog"));
@@ -37,6 +42,7 @@ function openApp(path: string) {
 
 // ABC with a $20 price: what the API would send. The fake serves it as seeded.
 beforeEach(() => {
+  narrowScreen = false;
   const summary = {
     current_price: "20.000000",
     price_date: "2020-12-13",
@@ -290,6 +296,39 @@ it("deletes a lot only after confirming", async () => {
   await dialogIsClosed();
   expect(db.lots.map(({ id }) => id)).toEqual([12]);
   expect(screen.queryByText("Dec 1, 2020")).toBeNull();
+});
+
+it("shows the lots as cards on a phone, which sell when tapped or swiped", async () => {
+  narrowScreen = true;
+  openApp("/stocks/1");
+  const card = await button("Dec 1, 2020 · 15 / 20 u. +100.0% at $10.00 · +$150.00");
+  expect(card.closest("li")?.className).toBe("lot-card green");
+  expect(screen.queryByRole("columnheader", { name: "Left" })).toBeNull();
+
+  await user.click(card);
+  expect(dialog().getByRole("heading", { name: "Sell Dec 1, 2020 lot" })).toBeTruthy();
+  await user.click(dialog().getByRole("button", { name: "Cancel" }));
+  await dialogIsClosed();
+
+  await user.click(await button("Sell Dec 2, 2020 lot")); // what the swipe reveals
+  expect(dialog().getByRole("heading", { name: "Sell Dec 2, 2020 lot" })).toBeTruthy();
+});
+
+it("deletes a lot from its card's menu", async () => {
+  narrowScreen = true;
+  openApp("/stocks/1");
+  await user.click(await screen.findByLabelText("More actions for Dec 1, 2020 lot"));
+  await user.click(screen.getAllByRole("button", { name: "Delete lot" })[0]!);
+  await user.click(dialog().getByRole("button", { name: "Delete" }));
+  await dialogIsClosed();
+  expect(db.lots.map(({ id }) => id)).toEqual([12]);
+});
+
+it("shows a card without gain or color until a price is logged", async () => {
+  narrowScreen = true;
+  db.lots = [{ ...db.lots[1]!, status: null, unrealized_gain: null, unrealized_pct: null }];
+  openApp("/stocks/1");
+  expect(await button("Dec 2, 2020 · 50 u. at $30.00")).toBeTruthy();
 });
 
 it("says what else goes when deleting a stock, then returns to the portfolio", async () => {

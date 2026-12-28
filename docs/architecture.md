@@ -4,7 +4,7 @@ N-tracker is a **modular monolith with a separate single-page frontend**. It run
 
 This document describes the current structure and the rules that hold it together. For *what* gets built and *when*, see [implementation-plan.md](../implementation-plan.md).
 
-> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is phase 2 (prices and status colors): the `domain/` rules, the API that serves their results, and the screens that show them. Phase 3 (sales) is complete too, and so is the price chart (stage 4.1). Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
+> **Status:** Phases 0 (foundation) and 1 (stocks and purchases) are complete, and so is phase 2 (prices and status colors): the `domain/` rules, the API that serves their results, and the screens that show them. Phase 3 (sales) is complete too, and so is phase 4 (price chart, mobile layout and local network access). Anything marked *(planned, stage X.Y)* doesn't exist yet. It is described here because it shapes decisions you make today.
 
 ## Overview
 
@@ -54,7 +54,7 @@ These rules apply to every stage. Most of the structure below exists to enforce 
 | File / module | Responsibility |
 |---|---|
 | [main.py](../backend/app/main.py) | Creates the `FastAPI` app and registers routers. Holds no logic. |
-| [config.py](../backend/app/config.py) | `Settings` (pydantic-settings) reads the repo-root `.env`, the same file `docker-compose.yml` uses. Cached as a singleton via `get_settings()`. |
+| [config.py](../backend/app/config.py) | `Settings` (pydantic-settings) reads the repo-root `.env`, the same file `docker-compose.yml` uses. Cached as a singleton via `get_settings()`. `cors_origins` (`CORS_ORIGINS`, comma-separated) is empty by default, and then the API sends no CORS headers. |
 | [db.py](../backend/app/db.py) | Engine, `SessionLocal`, the declarative `Base`, and the `get_db()` dependency (one session per request). |
 | [models.py](../backend/app/models.py) | ORM models and database enums. `Asset` (symbol, name, exchange, currency; symbol unique per exchange), `Lot` (purchase date, quantity, price), `Sale` (sale date, quantity and price, linked to a lot), `PriceRecord` (one price per asset per day; the newest is the current price) and `AppSettings` (a single row, id 1, holding the margin as a percent). `Currency` and `Exchange` are PostgreSQL enums: adding a value takes a migration. |
 | [api/](../backend/app/api/) | One `APIRouter` per resource, each with its own Pydantic request/response schemas: [health.py](../backend/app/api/health.py) (`GET /health`, which also checks the database), [assets.py](../backend/app/api/assets.py) (the list carries each stock's summary), [lots.py](../backend/app/api/lots.py) (the list comes back in display order, with status), [prices.py](../backend/app/api/prices.py) (logging a second price on the same day replaces the first, via `INSERT … ON CONFLICT`), [sales.py](../backend/app/api/sales.py) (recorded under a lot, listed for all stocks or one with `?asset_id=`), [settings.py](../backend/app/api/settings.py) and [portfolio.py](../backend/app/api/portfolio.py) (totals per currency). |
@@ -92,7 +92,7 @@ HTTP response
 |---|---|
 | [main.tsx](../frontend/src/main.tsx) | Mounts the app inside `QueryClientProvider` and `BrowserRouter`. |
 | [App.tsx](../frontend/src/App.tsx) | Route table: Portfolio (`/`), Stock detail (`/stocks/:stockId`), Sales, Settings, and a 404 page, all inside `Layout`. |
-| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. `Status.tsx` holds the status pill, the color legend and the gain/loss text color; `StockCard` is a portfolio card with its color bar; `PriceChart` draws the price history against each purchase price, using [spreadLabels.ts](../frontend/src/spreadLabels.ts) to keep close labels apart; `SalesTable` lists sales on both the detail page and the Sales page. |
+| [components/](../frontend/src/components/) | Shared UI. `FormDialog` is the base of every modal (native `<dialog>`, form, error, buttons); `ConfirmDeleteDialog` builds on it and lists what else a delete removes. `Status.tsx` holds the status pill, the color legend and the gain/loss text color; `StockCard` is a portfolio card with its color bar; `PriceChart` draws the price history against each purchase price, using [spreadLabels.ts](../frontend/src/spreadLabels.ts) to keep close labels apart; `LotsTable` shows a stock's lots, and on narrow screens (see [useNarrowScreen.ts](../frontend/src/useNarrowScreen.ts)) hands them to `LotCards`, whose swipe is plain CSS scroll snapping; `SalesTable` lists sales on both the detail page and the Sales page. |
 | [pages/](../frontend/src/pages/) | One component per route. |
 | [api/client.ts](../frontend/src/api/client.ts) | `openapi-fetch` client typed against the generated `schema.d.ts`, with base URL `/api`. |
 | [api/queries.ts](../frontend/src/api/queries.ts) | TanStack Query hooks for stocks, lots, sales, prices, the portfolio totals and the settings. Every mutation refetches all queries on success: almost any change moves figures on other screens, and only the backend can recompute them. HTTP errors become `Error`s carrying the API's message. |
@@ -100,7 +100,7 @@ HTTP response
 
 **Data fetching:** pages call the hooks in `api/queries.ts`, which wrap the typed client in TanStack Query for caching and refetching. The detail page finds its stock in the cached `/assets` list, so there is no `GET /assets/{id}`. If an endpoint changes, the client stops type-checking until the frontend is updated.
 
-**Dev proxy:** [vite.config.ts](../frontend/vite.config.ts) forwards `/api/*` to `http://localhost:8000` and strips the prefix. The browser only sees one origin, so no CORS configuration is needed in development.
+**Dev proxy:** [vite.config.ts](../frontend/vite.config.ts) forwards `/api/*` to `http://localhost:8000` and strips the prefix. The browser only sees one origin, so no CORS configuration is needed in development, not even from a phone. Vite and Uvicorn listen on every network interface (`0.0.0.0`) so other devices on the local network can open the app. There is no login, so that network has to be trusted.
 
 ## Testing
 

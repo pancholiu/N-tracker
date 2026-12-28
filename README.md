@@ -24,6 +24,25 @@ connection and http://localhost:8000/docs shows the Swagger UI.
 Backend tests need PostgreSQL running (`make db`); they use their own
 `ntracker_test` database and roll back every test.
 
+## Opening the app from your phone
+
+1. Connect the phone and the computer to the same wifi, and run `make dev`.
+2. Find the computer's local IP address: `ipconfig` on Windows (the wifi adapter's
+   "IPv4 Address"), `ipconfig getifaddr en0` on macOS, `hostname -I` on Linux. Vite also
+   prints it as "Network" when it starts.
+3. On the phone, open `http://<that address>:5173`, for example `http://192.168.1.20:5173`.
+
+If it doesn't load, the computer's firewall is probably blocking it. On Windows, allow
+Node.js on private networks, and check that the wifi is set as a private network. Some
+guest networks also keep devices from reaching each other.
+
+**The app has no login.** While `make dev` runs, anyone on the same network can see and
+change your data, so don't run it on a network you don't trust.
+
+The phone needs no CORS setup, since it reaches the API through Vite like the computer does.
+To let pages from another origin call the API directly, list them in `CORS_ORIGINS` in
+`.env`, separated by commas, and restart the API.
+
 ## Commands
 
 | Command       | What it does                                        |

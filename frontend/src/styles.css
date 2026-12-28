@@ -438,7 +438,83 @@ td.number {
   color: var(--text-primary);
 }
 
-/* Phones: tighter side padding, and the nav takes its own row when it doesn't fit. */
+/* Lots on a phone. Each card scrolls sideways and snaps, which reveals its Sell button. */
+.lot-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lot-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding-right: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.lot-card.green {
+  border-left-color: var(--fill-success);
+}
+
+.lot-card.amber {
+  border-left-color: var(--fill-warning);
+}
+
+.lot-card.red {
+  border-left-color: var(--fill-danger);
+}
+
+.lot-swipe {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain; /* no "back" gesture at the end of a swipe */
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.lot-face {
+  flex: 0 0 100%;
+  padding: 10px 8px 10px 12px;
+  text-align: left;
+  scroll-snap-align: start;
+}
+
+.lot-face,
+.lot-face:hover {
+  background: none;
+  border: 0;
+}
+
+.lot-face:focus-visible {
+  outline-offset: -2px; /* the swipe area would cut it off */
+}
+
+.lot-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lot-sell {
+  flex: 0 0 88px;
+  border-radius: 0;
+  scroll-snap-align: end;
+}
+
+.lot-hint {
+  margin: 0;
+  text-align: center;
+}
+
+/* Phones: tighter side padding, controls big enough for a finger, and the nav takes its
+   own row when it doesn't fit. useNarrowScreen.ts uses the same width. */
 @media (max-width: 480px) {
   .app-header,
   .app-main {
@@ -447,5 +523,43 @@ td.number {
 
   .card-grid {
     grid-template-columns: 1fr;
+  }
+
+  button,
+  input,
+  select,
+  .menu summary {
+    min-height: 44px;
+  }
+
+  .menu summary {
+    display: grid;
+    place-content: center;
+    min-width: 44px;
+  }
+
+  .app-header nav a,
+  .back-link {
+    display: inline-block;
+    padding-block: 13px;
+  }
+
+  /* iOS zooms the page in when a field with smaller text gets the focus. */
+  .dialog input,
+  .dialog select,
+  .settings-form input {
+    font-size: 16px;
+  }
+
+  /* "Log price" gets a full row, above the others. */
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: 100%;
+  }
+
+  .actions .primary {
+    grid-row: 1;
+    grid-column: 1 / -1;
   }
 }

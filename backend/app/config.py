@@ -6,11 +6,20 @@ configures both the database container and the API.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BeforeValidator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy import URL
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def split_commas(value: object) -> object:
+    """Turn "a, b" into ["a", "b"], and "" into []. Pydantic checks any other type itself."""
+    if isinstance(value, str):
+        return [item.strip() for item in value.split(",") if item.strip()]
+    return value
 
 
 class Settings(BaseSettings):
@@ -21,6 +30,9 @@ class Settings(BaseSettings):
     postgres_db: str = "ntracker"
     postgres_host: str = "localhost"
     postgres_port: int = 5432
+    # Origins of other sites whose pages may call the API. The web app isn't one of them:
+    # it reaches the API through Vite's proxy. NoDecode because lists are JSON by default.
+    cors_origins: Annotated[list[str], NoDecode, BeforeValidator(split_commas)] = []
 
     @property
     def test_database(self) -> str:

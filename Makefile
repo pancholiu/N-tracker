@@ -15,7 +15,7 @@ dev: db migrate ## Start PostgreSQL, migrate, run the API on :8000 and the web a
 	$(MAKE) -j2 dev-api dev-web
 
 dev-api:
-	$(UV_BACKEND) uvicorn app.main:app --reload
+	$(UV_BACKEND) uvicorn app.main:app --reload --host 0.0.0.0
 
 dev-web:
 	$(NPM_FRONTEND) run dev

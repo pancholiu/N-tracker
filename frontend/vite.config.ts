@@ -6,6 +6,8 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Every network interface, so a phone on the same wifi can open the app.
+    host: "0.0.0.0",
     port: 5173,
     proxy: {
       "/api": {
