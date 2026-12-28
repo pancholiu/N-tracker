@@ -98,8 +98,18 @@ beforeEach(() => {
       realized_gain: "40.00000000000000",
     },
   ];
-  const { invested, unrealized_gain, unrealized_pct, realized_gain } = summary;
-  db.portfolio = [{ currency: "USD", invested, unrealized_gain, unrealized_pct, realized_gain }];
+  const { invested, unrealized_gain, unrealized_pct, realized_gain, current_value } = summary;
+  db.portfolio = [
+    {
+      currency: "USD",
+      invested: "1750.00000000000000", // includes a stock with no price
+      unrealized_gain,
+      unrealized_pct,
+      realized_gain,
+      current_value,
+      priced_invested: invested,
+    },
+  ];
   db.settings = { margin_pct: "5.00" };
 });
 afterEach(cleanup);
@@ -131,6 +141,9 @@ it("shows each stock's figures, the totals per currency and the margin", async (
   expect(screen.getByText("USD · unrealized")).toBeTruthy();
   expect(within(card).getByText("+$40.00").className).toBe("gain");
   expect(screen.getByText("−17.6% · realized +$40.00")).toBeTruthy();
+  const value = screen.getByText("USD · current value").parentElement!;
+  expect(within(value).getByText("$1,400.00")).toBeTruthy();
+  expect(within(value).getByText("invested $1,700.00")).toBeTruthy();
   expect(await screen.findByText("Minimum margin: 5%")).toBeTruthy();
 });
 

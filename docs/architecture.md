@@ -63,7 +63,7 @@ These rules apply to every stage. Most of the structure below exists to enforce 
 | [export_openapi.py](../backend/app/export_openapi.py) | Dumps the OpenAPI schema for frontend type generation. |
 | [domain/lots.py](../backend/app/domain/lots.py) | Pure functions over plain `Decimal` values: lot status (green / amber / red), unrealized gain and %, lot ordering, and the per-stock summary (invested, average price, current value, green count, each status's share of units left). No I/O, so it can be tested with plain tables of cases. Margins and percentages are ratios (`0.05` = 5%), and results are never rounded: display formatting rounds. With no price logged, status and unrealized figures are `None`. Lots with no units left are left out of the order, counts and shares. The stock's realized gain is the exception: it includes fully sold lots and needs no price. |
 | [domain/sales.py](../backend/app/domain/sales.py) | Units left in a lot (computed from its sales, never stored) and the realized gain of a sale or of a whole lot. |
-| [domain/portfolio.py](../backend/app/domain/portfolio.py) | Per-currency totals from per-stock summaries. Currencies are never mixed. A stock with no price counts toward invested, but not toward the unrealized gain or its % base. Realized gain counts every stock. |
+| [domain/portfolio.py](../backend/app/domain/portfolio.py) | Per-currency totals from per-stock summaries. Currencies are never mixed. A stock with no price counts toward invested, but not toward the current value, or the unrealized gain and its % base (`priced_invested`). Realized gain counts every stock. |
 
 ### Request flow (target design)
 

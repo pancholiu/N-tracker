@@ -1,4 +1,4 @@
-"""`/portfolio`: invested, unrealized and realized totals per currency, computed by domain/."""
+"""`/portfolio`: invested, current value and gains per currency, computed by domain/."""
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -14,13 +14,16 @@ router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
 
 class CurrencyTotalsRead(BaseModel):
-    """Stocks with no price yet count toward invested, not toward the unrealized figures."""
+    """Stocks with no price yet count toward invested, not toward the current value,
+    priced_invested or the unrealized figures."""
 
     currency: Currency
     invested: DecimalOut
     unrealized_gain: DecimalOut | None  # None when no stock in this currency has a price
     unrealized_pct: DecimalOut | None
     realized_gain: DecimalOut
+    current_value: DecimalOut | None  # None when no stock in this currency has a price
+    priced_invested: DecimalOut
 
 
 @router.get("")
@@ -36,6 +39,8 @@ def read_portfolio(db: DbSession) -> list[CurrencyTotalsRead]:
             unrealized_gain=t.unrealized_gain,
             unrealized_pct=to_percent(t.unrealized_pct),
             realized_gain=t.realized_gain,
+            current_value=t.current_value,
+            priced_invested=t.priced_invested,
         )
         for currency, t in totals.items()
     ]
